@@ -491,21 +491,42 @@ were built differently:
   are stored on the server; internet results stay on this Mac (`SavedSubtitles`).
 - The mini player (corner tile) exists; there is no separate pop-out player (PiP and AirPlay exist). The app-level `MezzanineTests` folder is not described here.
 
-## 11. Music (M1: engine, queue, index; UI surfaces come next)
+## 11. Music (M2: two-deck engine and sound settings)
 
-- **Engine** (`MusicEngine`): decks A and B (`AVAudioPlayerNode` into a per-deck mixer that carries the track's leveling
-  gain) feed one bus, then a bypassed `AVAudioUnitEQ` (M2 seam), a peak limiter and the main mixer. Consecutive tracks
-  with the same format and gain are scheduled back to back on one player (sample-exact); otherwise the follower is
-  scheduled on the idle deck and started at the first deck's end time. Seeks are frame-exact. `Mode.offline` renders
+- **Engine** (`MusicEngine`): decks A and B (`AVAudioPlayerNode`) feed per-deck render units that apply leveling gain
+  and fade envelopes per sample on the render thread. They feed a shared bus, ten-band `AVAudioUnitEQ`, limiter path,
+  then the main mixer. Consecutive same-format tracks with compatible gain schedule back to back on one player;
+  otherwise the follower uses the idle deck. Fades are planned by `CrossfadePlanner`: ordered consecutive album tracks
+  remain gapless; eligible native-deck joins elsewhere overlap using `CrossfadeTiming` (equal-power curves), subject
+  to duration and queue conditions. The engine schedules the incoming deck before the outgoing fade, and emits the
+  outgoing end before the incoming start at the transition. Seeks are frame-exact. `Mode.offline` renders
   without a device (tests, Lab). Completion handlers are built by a nonisolated helper (main-actor closures trap off-main).
   macOS 27 deprecates `connect`, `play()` and `play(at:)`; `AudioGraphCompat` uses the new throwing calls under
   `#available(macOS 27, *)` and the old ones below (no deprecation warnings at a macOS 26 target).
-- **EngineDeck** (a second AetherEngine, never `MezzaninePlayer.shared`, `ownsAudioNowPlaying = false`): Vorbis (seeks
+- **EngineDeck** (a second AetherEngine, never `MezzaninePlayer.shared`, `ownsAudioNowPlaying = false`): streaming route
+  fallback; equalizer and fades do not apply there. Vorbis (seeks
   896 frames off on `AVAudioFile`), WMA (will not open), E-AC-3 and anything above two channels, anything `AVAudioFile`
   refuses. `MusicRoute.choose` decides; joins to or from it are not gapless.
+- **Sound processing:** `MusicEngine` updates EQ band gains and headroom from `EqualizerSettings`; Hold to Compare
+  bypasses EQ without changing saved settings. A peak limiter always runs with a parallel delayed-input path; the
+  render unit crossfades between them when limiter use changes to preserve its latency. `OutputSampleRate` records the
+  output's prior rate, switches the default device for a track when enabled, and restores on disable, stop, route change,
+  or replacement by an external rate change. It cannot restore after process crash.
+- **DownloadPlan:** chooses prefetch candidates and whether a cold first track should start by streaming while the
+  local cache fills, based on route, network locality and estimated download time. Cached tracks can start from file;
+  this avoids waiting for a full cold download when the estimate warrants streaming.
+- **MusicSoundSettings** (`Mezzanine/Music/`): leveling, crossfade, after-video choice and per-output EQ/sample-rate
+  preferences are encoded as JSON in `UserDefaults.standard` under `musicSound.v1`; it uses no Keychain storage.
+  `MezzaninePlaybackTests` exercise offline render transitions, render units, routing and output-rate planning; they
+  do not verify audible output on a physical device.
 - **TrackCache** (kit actor): whole files under `Caches/<bundle>/Music/<server>/<partID>`, `.part` file resumed with
   `Range`, integrity by the server's Content-Length only (never Plex's `Part.size`), 4 GB LRU with pinned parts,
-  measured throughput for the engine-deck decision.
+  measured throughput for the engine-deck decision. One transfer runs at a time (the Plex server cuts a direct file
+  transfer when another file's starts): the awaited song goes first with resumed retries, and background downloads are
+  held while it is fetched or streams and while video starts or plays; the film prewarm is skipped while music uses the
+  server.
+  A song someone waits for streams when it would take over 1.5 s, except with the equalizer or crossfade on,
+  when it always downloads whole first (`DownloadPlan.maxStartWait`).
 - **MusicQueue / QueuedTrack** (kit, `Codable`): current, manual Play Next / Play Later, context with original order kept
   for shuffle, history of 200, repeat, continue-similar flag. No Plex play queues exist anywhere; `MusicQueueStore`
   persists it. `LoudnessPlan` (off / track / album / auto, peak guard, pre-amp), `LoudnessRamp`, `AlbumType`,

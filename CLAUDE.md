@@ -57,6 +57,10 @@ Scripts/release.sh 0.3.0 --local          # same, built and published from this 
 
 Build output goes to `build.noindex/` (Spotlight skips it).
 
+A new git worktree can't build until `Scripts/worktree-setup.sh <path>` has run on it from the main
+checkout: it writes the gitignored SwiftPM mirror configuration (`Scripts/spm-mirrors.sh`; mirrors in
+`~/.mezzanine/spm-mirrors`) and clones the package caches.
+
 ## Layout
 
 - `MezzanineKit/` local SPM package, non-isolated code:
@@ -100,7 +104,9 @@ Music: `-MusicAutoplay <trackKey[,trackKey]>` (engine volume 0) `-MusicAutoSeek 
 10 s heartbeat reports them) `-MusicAutoNext YES` `-MusicAutoClose <s>` (stops that long after the last seek). Under
 `-MezzanineNoActivity YES` it prints `ACTION music timeline …`; without it, it counts a play on Plex (a track counts
 once its timelines run up from the start and pass half; undo with `/:/unscrobble` and delete the history row), so
-only on a track the owner picked.
+only on a track the owner picked. `-MusicCrossfade <s>` and `-MusicEQ <preset>` set run-only sound choices;
+`MEZZANINE_LIVE_AUDIO=1` opts into the live device tests (muted). Engine logs use the `MUSIC`, `GAP`,
+`XFADE` and `RATE` tags. Never switch on Match source sample rate in a test run: it changes the Mac's real output.
 
 Sidebar and top bar: `-SidebarSelect "slice:unwatched:1"` (a `SidebarItem` storage key), `-ActivityOpen YES`, `-WindowSize 900x600`,
 `-QueueSeed "58528,57206"` (queues titles), `-SpotlightClear YES` (with `-SpotlightIndex YES`: takes a test's titles out),

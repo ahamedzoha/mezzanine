@@ -259,8 +259,8 @@ optional; Plex alone remains a complete app.
 | Milestone | Work | Size | Status |
 |---|---|---|---|
 | M0 | Engine, Plex and service spikes; record decisions | M | Done 2026-11-28 |
-| M1 | Music library, pages, search, Now Playing bar, local queue and basic playback | L | In progress |
-| M2 | Crossfades, auto leveling, EQ, sample-rate matching and engine fallback | L | Planned |
+| M1 | Music library, pages, search, Now Playing bar, local queue and basic playback | L | Done 2026-11-28 (1.1.0) |
+| M2 | Crossfades, auto leveling, EQ, sample-rate matching and engine fallback | L | Done 2026-11-29 (1.2.0) |
 | M3 | Now Playing room, synced lyrics, spectrum, menu-bar player and sleep timer | L | Planned |
 | M4 | Client-side radio and similar-music playback | M | Planned |
 | M5 | Library facets, smart mixes, playlist editing, Spotlight and Shortcuts | L | Planned |

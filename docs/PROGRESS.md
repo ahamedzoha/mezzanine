@@ -1,6 +1,6 @@
 # Progress
 
-## Where things stand (2026-11-28: 1.1.0 released, Music M1 shipped)
+## Where things stand (2026-11-29: 1.2.0 released, Music M2 shipped)
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome
@@ -10,10 +10,50 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 Tautulli and Playbill integrations); the owner picks the order. **Music is next** (the owner's call,
 2026-11-28; plan in `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`): M0
 and M1 are done and shipped in 1.1.0 (library, pages, Now Playing bar, gapless engine, leveling, keys,
-plays counted). **Next: Music M2** (engine depth: wire the committed `CrossfadePlanner` into
-`MusicEngine`, auto leveling, EQ, match sample rate); see the 1.1.0 entry below for the handoff.
+plays counted). Music M2 (engine depth) shipped in 1.2.0. **Next: Music M3.**
+
+## 2026-11-29 — Music M2 (shipped in 1.2.0)
+
+Built: two-deck crossfade planning and scheduling, per-sample leveling/fade render units, equalizer
+with Hold to Compare, limiter switching, per-output Match source sample rate, pre-cache planning and
+Music sound settings; Settings ▸ Music. The sound settings and debug controls are described in
+`DESIGN.md`.
+
+Checked: kit tests and new offline playback tests; the 10 opt-in live tests were run muted with rate
+switching off. Debug app runs against the server with play reporting off; Settings tab captures; an
+HIG review and an independent code review whose findings were fixed or shown not to be real.
+After the fix pass: `swift test` 334 kit, 85 playback (live ones skipped) and 3 live-target tests;
+the 12 opt-in live audio tests passed; the app builds; Equalizer Settings… opens on the equalizer.
+
+Owner's call (2026-11-29): with the equalizer or crossfade on, a song someone is waiting for
+always downloads whole first (`DownloadPlan.maxStartWait`); with both off, one expected to take over
+1.5 s still streams.
+
+Found in the fix pass
+- On the direct connection (port 32400) the Plex server cuts a running file transfer when another
+  file's starts (`URLError -1005`). `TrackCache` now runs one transfer at a time with the awaited song
+  first, retries it by resuming, holds background downloads while a song is fetched or streams and
+  while video plays, and the film prewarm is skipped while music uses the server. Ten uncached first
+  songs: 10 of 10 on the native path (ready in 1.0–3.6 s).
+- Fixed: the output left at the wrong sample rate when a newer request overtook a switch;
+  CoreAudio listeners piling up on each output change.
+
+Not checked: any real sample-rate change (device rate was only read), switching output during
+playback, listening by ear, a real video with the After a video choices, VoiceOver by ear, Full
+Keyboard Access, or the new tests on the CI runner.
+
+Known problems: joins between decks with rate conversion can be a few milliseconds off; the
+streaming path cannot apply a leveling gain above full volume; a switched sample rate is not restored
+after a crash; repeat all with shuffle has no gapless or crossfade join at the wrap; on a slow
+connection, with the equalizer or crossfade on, a song can load for a long time before it starts (the
+wait has no limit; the live app run for this rule wasn't done, only its unit test); seeking while a
+song is still being fetched is ignored; the same one-transfer rule probably affects the film Up Next
+prewarm and offline film downloads (not tested); not checked with a real video: the download cancel
+and prewarm hold during film use.
 
 Open, waiting on the owner:
+- Music M2 on real hardware: Match source sample rate on the DAC and the receiver, listening to
+  crossfades and the equalizer, changing output mid-song, After a video with a real film.
 - API work, deferred by the owner: OpenSubtitles and Subdl keys (Find Subtitles skips those two
   sources until keys are entered in Settings); M10 Trakt (needs the owner's Trakt API app).
 - First live run of Translate (on-device language download).
