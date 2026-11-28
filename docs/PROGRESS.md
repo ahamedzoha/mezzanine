@@ -1,18 +1,16 @@
 # Progress
 
-## Where things stand (2026-11-29: 1.2.0 released, Music M2 shipped)
+## Where things stand (2026-11-29: 1.3.0 released, Music M3 shipped)
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome
 watch, and distribution: Sparkle updates, the DMG installer and release CI (see below).
 Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Next features:
-`docs/ROADMAP.md` (Plex-only features first, then optional Seerr, Sonarr/Radarr, Bazarr,
-Tautulli and Playbill integrations); the owner picks the order. **Music is next** (the owner's call,
-2026-11-28; plan in `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`): M0
-and M1 are done and shipped in 1.1.0 (library, pages, Now Playing bar, gapless engine, leveling, keys,
-plays counted). Music M2 (engine depth) shipped in 1.2.0. **Not built: M3** (the room) and
-everything after it. **Next: the owner picks M3 or M4 at the start of the next session** (M4 was
-asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next session" below.
+`docs/ROADMAP.md`; the owner picks the order. **Music is in progress** (plan in
+`~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`):
+M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, lyrics, menu-bar
+player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **Next: M4**
+(client-side radio), in a fresh session. See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -30,6 +28,14 @@ asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next sessi
   owner). Reported subagent tokens: engine 661k (84 min), its fix pass 826k (37 min), Settings UI
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
+
+### Waiting on the owner after 1.3.0
+
+Not yet looked at on screen (screen captures stopped while the owner used the Mac): the menu-bar
+player's window, the Up Next and History panels (drag to reorder), Settings ▸ Music ▸ Lyrics and Menu
+Bar, the sleep timer's fade by ear, windows under 1,180 pt, VoiceOver and Full Keyboard Access in the
+room. Trial result so far (M3, solo Opus, no agents): about 25 min of building plus the owner's pick
+and the release, against about 8 h for M2; token use to be read from the usage page.
 
 ### M3: Now Playing room (size L) — shipped in 1.3.0 (2026-11-29); next: M4
 
