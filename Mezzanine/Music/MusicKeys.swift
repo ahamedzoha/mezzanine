@@ -12,6 +12,8 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
     case shuffle
     case repeatMode
     case rate5, rate4, rate3, rate2, rate1, rate0
+    // Controls ▸ Equalizer and Crossfade.
+    case toggleEqualizer, compareEqualizer, equalizerSettings, toggleCrossfade
     // The Item menu on Music pages, and Now Playing.
     case nowPlaying, playNext, playLater, shufflePlay, goToArtist, goToAlbum
 
@@ -34,6 +36,10 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .rate2: "2 Stars"
         case .rate1: "1 Star"
         case .rate0: "Clear Rating"
+        case .toggleEqualizer: "Equalizer"
+        case .compareEqualizer: "Compare Without Equalizer"
+        case .equalizerSettings: "Equalizer Settings…"
+        case .toggleCrossfade: "Crossfade"
         case .nowPlaying: "Now Playing"
         case .playNext: "Play Next"
         case .playLater: "Play Later"
@@ -45,7 +51,7 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
 
     /// How Settings and the shortcuts sheet sort them.
     enum Group: String, CaseIterable, Identifiable {
-        case playback = "Playback", item = "Songs and albums", rating = "Rating"
+        case playback = "Playback", sound = "Sound", item = "Songs and albums", rating = "Rating"
         var id: String { rawValue }
         var title: String { "Music: \(rawValue)" }
     }
@@ -54,6 +60,7 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .playPause, .nextTrack, .previousTrack, .skipBack, .skipForward, .volumeUp, .volumeDown, .shuffle, .repeatMode, .nowPlaying: .playback
         case .rate5, .rate4, .rate3, .rate2, .rate1, .rate0: .rating
+        case .toggleEqualizer, .compareEqualizer, .equalizerSettings, .toggleCrossfade: .sound
         case .playNext, .playLater, .shufflePlay, .goToArtist, .goToAlbum: .item
         }
     }
@@ -75,6 +82,11 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .rate2: [.char("2", option: true, command: true)]
         case .rate1: [.char("1", option: true, command: true)]
         case .rate0: [.char("0", option: true, command: true)]
+        // ⌥⌘E is Music's own key for its equalizer.
+        case .toggleEqualizer: [.char("E", command: true)]
+        case .compareEqualizer: [.char("E", option: true, command: true)]
+        case .equalizerSettings: [.char("e", option: true, command: true)]
+        case .toggleCrossfade: [.char("x", option: true, command: true)]
         // Free of the fixed menu keys (⌘K ⌘F ⌘E ⌘N ⇧⌘R ⇧⌘D ⇧⌘S ⌥⌘A/B/L/P and the ⌃⌘ Go keys).
         case .nowPlaying: [.char("l", command: true)]
         case .playNext: [.char("N", command: true)]
@@ -195,6 +207,9 @@ extension MusicKey {
     /// Menu keys the app owns (they can't be given to a music action).
     static let fixedMenuKeys: [(keys: String, binding: KeyBinding)] = [
         ("⌘K", .char("k", command: true)), ("⌘F", .char("f", command: true)), ("⌘E", .char("e", command: true)),
+        ("⌘C", .char("c", command: true)), ("⌘V", .char("v", command: true)), ("⌘X", .char("x", command: true)),
+        ("⌘A", .char("a", command: true)), ("⌘Z", .char("z", command: true)), ("⇧⌘Z", .char("Z", command: true)),
+        ("⌘H", .char("h", command: true)), ("⌥⌘H", .char("h", option: true, command: true)), ("⌘M", .char("m", command: true)),
         ("⌘N", .char("n", command: true)), ("⌘I", .char("i", command: true)), ("⌘W", .char("w", command: true)),
         ("⌘Q", .char("q", command: true)), ("⌘,", .char(",", command: true)), ("⌘/", .char("/", command: true)),
         ("⌘[", .char("[", command: true)), ("⌘]", .char("]", command: true)), ("⌘=", .char("=", command: true)),

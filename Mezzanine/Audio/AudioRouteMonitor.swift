@@ -1,6 +1,7 @@
 import Foundation
 import CoreAudio
 import MezzanineKit
+import MezzaninePlayback
 
 /// The Mac's current default output device, kept live through CoreAudio
 /// listeners (device switches, headphones plugged into the jack).
@@ -41,15 +42,25 @@ func fourCC(_ s: String) -> UInt32 {
     s.utf8.reduce(0) { ($0 << 8) | UInt32($1) }
 }
 
+/// The nominal sample rates the default output offers and the one it runs at.
+struct OutputRates: Equatable, Sendable {
+    var available: [ClosedRange<Double>] = []
+    var current: Double?
+}
+
 @MainActor
 @Observable
 final class AudioRouteMonitor {
     private(set) var device: OutputDevice?
+    /// Kept apart from `device`: a rate change isn't a change of output.
+    private(set) var rates = OutputRates()
 
-    @ObservationIgnored private var listenedDevice: AudioDeviceID = 0
+    /// The current output's own listeners; the old output's go when it changes.
+    @ObservationIgnored private var deviceListeners: AudioDeviceListeners?
     @ObservationIgnored private let queue = DispatchQueue(label: "mezzanine.audio-route")
 
     init() {
+        deviceListeners = AudioDeviceListeners(changed: Self.deviceChanged(self))
         refresh()
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
@@ -68,22 +79,41 @@ final class AudioRouteMonitor {
         }
     }
 
-    func refresh() {
-        guard let id = Self.defaultOutputDevice() else { device = nil; return }
-        if id != listenedDevice {
-            listenedDevice = id
-            // Headphones plugged into the jack change the built-in device's data source.
-            var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDataSource,
-                                                     mScope: kAudioDevicePropertyScopeOutput,
-                                                     mElement: kAudioObjectPropertyElementMain)
-            AudioObjectAddPropertyListenerBlock(id, &address, queue, Self.listener(self))
+    private nonisolated static func deviceChanged(_ monitor: AudioRouteMonitor) -> @Sendable () -> Void {
+        { [weak monitor] in
+            Task { @MainActor in monitor?.refresh() }
         }
+    }
+
+    /// Headphones plugged into the jack change the built-in device's data source; matching
+    /// changes the rate.
+    private static let watched: [AudioObjectPropertyAddress] = [
+        AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDataSource, mScope: kAudioDevicePropertyScopeOutput,
+                                   mElement: kAudioObjectPropertyElementMain),
+        AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate, mScope: kAudioObjectPropertyScopeGlobal,
+                                   mElement: kAudioObjectPropertyElementMain),
+        AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyAvailableNominalSampleRates,
+                                   mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain),
+    ]
+
+    func refresh() {
+        guard let id = Self.defaultOutputDevice() else {
+            deviceListeners?.stop()
+            device = nil
+            rates = OutputRates()
+            return
+        }
+        deviceListeners?.watch(device: id, properties: Self.watched)
         let next = OutputDevice(uid: Self.string(id, kAudioDevicePropertyDeviceUID) ?? "unknown",
                                 name: Self.string(id, kAudioObjectPropertyName) ?? "Output",
                                 transport: Self.uint32(id, kAudioDevicePropertyTransportType, scope: kAudioObjectPropertyScopeGlobal) ?? 0,
                                 dataSource: Self.uint32(id, kAudioDevicePropertyDataSource, scope: kAudioDevicePropertyScopeOutput),
                                 channels: Self.outputChannels(id))
         if next != device { device = next }
+        let reader = CoreAudioRateDevices()
+        let nextRates = OutputRates(available: reader.availableRates(device: next.uid),
+                                    current: reader.currentRate(device: next.uid))
+        if nextRates != rates { rates = nextRates }
     }
 
     // MARK: CoreAudio plumbing

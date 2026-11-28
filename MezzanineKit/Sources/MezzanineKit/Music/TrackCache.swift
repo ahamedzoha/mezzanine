@@ -6,6 +6,8 @@ public enum TrackCacheError: Error, Sendable, Equatable {
     /// kept and the next fetch resumes it.
     case incomplete(received: Int64, expected: Int64)
     case cancelled
+    /// Further attempts did not finish while someone could still wait for them.
+    case tooSlow
 }
 
 /// Music files on disk, fetched whole and kept for the next play.
@@ -16,6 +18,11 @@ public enum TrackCacheError: Error, Sendable, Equatable {
 /// A part file left by an interrupted download is resumed with a `Range` request. Completed
 /// files are kept up to `limitBytes` (4 GB), the least recently used going first; tracks the
 /// player still needs are pinned.
+///
+/// One file is transferred at a time: on a direct connection the server ends a file transfer
+/// that is under way as soon as another file is asked for (Plex Media Server 1.43), so
+/// downloads running side by side only cut each other off. A download someone is waiting for
+/// goes first and stops a background one, which carries on from its part file later.
 ///
 /// Integrity: the server's own `Content-Length` (or `Content-Range` total) is the only check.
 /// Plex's `Part.size` is NOT used: for MP3 it is larger than the bytes served (the server
@@ -52,7 +59,15 @@ public actor TrackCache {
     public let directory: URL
     public let limitBytes: Int64
     private let makeConfiguration: @Sendable () -> URLSessionConfiguration
-    private var inflight: [Int: Task<URL, Error>] = [:]
+    private struct Transfer {
+        var id: Int
+        var task: Task<URL, Error>
+        /// Someone is waiting to hear the file.
+        var isUrgent: Bool
+    }
+    /// At most one runs (see the type's notes).
+    private var inflight: [Int: Transfer] = [:]
+    private var nextTransferID = 0
     private var totals: [Int: Int64] = [:]
     private var pinned: Set<Int> = []
     private var rateSamples: [Double] = []
@@ -124,19 +139,40 @@ public actor TrackCache {
         return Double(remaining) / rate
     }
 
+    /// A download is running or waiting its turn: another file asked of the server now would
+    /// cut it off.
+    public var isTransferring: Bool { !inflight.isEmpty }
+
     /// Keeps these parts from being evicted (the playing track and the next ones).
     public func pin(_ partIDs: Set<Int>) { pinned = partIDs }
 
     // MARK: Fetching
 
     /// The whole file, from disk when it is there, else downloaded (resuming a partial one).
-    /// Concurrent calls for one part share a single download.
-    public func fetch(_ source: Source, progress: (@Sendable (Progress) -> Void)? = nil) async throws -> URL {
-        if let url = cachedFile(partID: source.partID) { return url }
-        if let task = inflight[source.partID] { return try await task.value }
-        let task = Task { try await self.download(source, progress: progress) }
-        inflight[source.partID] = task
-        defer { inflight[source.partID] = nil }
+    /// Concurrent calls for one part share a single download. Another part's download is waited
+    /// for first, unless this one is `urgent`: then that one is stopped (its caller gets a
+    /// `CancellationError`) and keeps what it has.
+    public func fetch(_ source: Source, urgent: Bool = false,
+                      progress: (@Sendable (Progress) -> Void)? = nil) async throws -> URL {
+        while true {
+            try Task.checkCancellation()
+            if let url = cachedFile(partID: source.partID) { return url }
+            if let own = inflight[source.partID] {
+                if urgent { inflight[source.partID]?.isUrgent = true }
+                return try await own.task.value
+            }
+            guard let other = inflight.values.first else { break }
+            if urgent { other.task.cancel() }
+            _ = await other.task.result
+        }
+        nextTransferID += 1
+        let id = nextTransferID
+        let task = Task {
+            // Gone from the table before anyone waiting on the task hears it ended.
+            defer { self.ended(source.partID, id: id) }
+            return try await self.download(source, progress: progress)
+        }
+        inflight[source.partID] = Transfer(id: id, task: task, isUrgent: urgent)
         return try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
@@ -144,20 +180,62 @@ public actor TrackCache {
         }
     }
 
-    /// Starts downloads for tracks coming up, without waiting; failures are left for the
-    /// moment the track is really needed.
-    public func prefetch(_ sources: [Source]) {
-        for source in sources where cachedFile(partID: source.partID) == nil && inflight[source.partID] == nil {
-            let task = Task { try await self.download(source, progress: nil) }
-            inflight[source.partID] = task
-            Task { [weak self] in
-                _ = try? await task.value
-                await self?.finished(source.partID)
+    /// A file someone is waiting to hear: ahead of background downloads, and asked for again
+    /// (carrying on from what arrived) when the connection drops, for as long as that can still
+    /// be quick. The first attempt takes what it takes; the further ones must all be done
+    /// within `patience` of the first failure, or the failure is thrown for the caller to play
+    /// the file another way.
+    public func fetchForPlayback(_ source: Source, attempts: Int = 3,
+                                 patience: Duration = .seconds(2)) async throws -> URL {
+        var failure: any Error
+        do {
+            return try await fetch(source, urgent: true)
+        } catch {
+            failure = error
+        }
+        let deadline = ContinuousClock.now + patience
+        for _ in 1..<max(1, attempts) {
+            // Asking again changes nothing for an HTTP error; a cancelled download was unwanted.
+            if failure is CancellationError { break }
+            if case TrackCacheError.http = failure { break }
+            guard ContinuousClock.now < deadline else { break }
+            do {
+                return try await withThrowingTaskGroup(of: URL.self) { group in
+                    group.addTask { try await self.fetch(source, urgent: true) }
+                    group.addTask {
+                        try await Task.sleep(until: deadline, clock: .continuous)
+                        throw TrackCacheError.tooSlow
+                    }
+                    defer { group.cancelAll() }
+                    guard let url = try await group.next() else { throw TrackCacheError.tooSlow }
+                    return url
+                }
+            } catch {
+                try Task.checkCancellation()
+                if case TrackCacheError.tooSlow = error { break }
+                failure = error
             }
+        }
+        throw failure
+    }
+
+    /// Downloads the tracks coming up, one after another, without waiting; failures are left
+    /// for the moment the track is really needed.
+    public func prefetch(_ sources: [Source]) {
+        Task {
+            for source in sources { _ = try? await self.fetch(source) }
         }
     }
 
-    private func finished(_ partID: Int) { inflight[partID] = nil }
+    /// Stops the downloads nobody is waiting for (a video is about to use the server); what
+    /// arrived is kept.
+    public func cancelBackgroundTransfers() {
+        for transfer in inflight.values where !transfer.isUrgent { transfer.task.cancel() }
+    }
+
+    private func ended(_ partID: Int, id: Int) {
+        if inflight[partID]?.id == id { inflight[partID] = nil }
+    }
 
     /// The first bytes of a file by a ranged request, for a start before the download is whole
     /// (format sniffing, or a decoder that only needs the header).

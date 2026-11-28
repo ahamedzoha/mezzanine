@@ -1,8 +1,9 @@
 import SwiftUI
 import MezzanineKit
 
-/// Settings (⌘,): Account, Playback (binge rules), Sound (per-device setups), Subtitles
-/// (Find Subtitles' languages and sources), Shortcuts (every player key, rebindable), Library.
+/// Settings (⌘,): Account, Playback (binge rules), Sound (per-device setups), Music (when the
+/// server has a music library), Subtitles (Find Subtitles' languages and sources), Shortcuts
+/// (every player key, rebindable), Library, Updates.
 struct SettingsView: View {
     @Environment(SpotlightIndex.self) private var spotlight
     @Environment(SessionStore.self) private var session
@@ -12,11 +13,19 @@ struct SettingsView: View {
     @Environment(NewEpisodeNotifier.self) private var notifier
     @Environment(AppUpdater.self) private var updater
     @Environment(RemoteControl.self) private var remote
+    @Environment(AppCommandCenter.self) private var commands
     @State private var confirmSignOut = false
     @AppStorage("settingsTab") private var tab = "account"
 
+    private var hasMusic: Bool { session.account != nil && !commands.musicSections.isEmpty }
+
+    /// Without a music library there is no Music tab: Sound stands in, and the choice is kept.
+    private var shownTab: Binding<String> {
+        Binding(get: { tab == "music" && !hasMusic ? "sound" : tab }, set: { tab = $0 })
+    }
+
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: shownTab) {
             Tab("Account", systemImage: "person.crop.circle", value: "account") {
                 Form {
                     LabeledContent("Plex account", value: session.account?.displayName ?? "Not signed in")
@@ -187,6 +196,11 @@ struct SettingsView: View {
                     .disabled(adjustmentsOff)
                 }
                 .formStyle(.grouped)
+            }
+            if hasMusic {
+                Tab("Music", systemImage: "music.note", value: "music") {
+                    MusicSettingsView()
+                }
             }
             Tab("Subtitles", systemImage: "captions.bubble", value: "subtitles") {
                 SubtitleSettingsView()

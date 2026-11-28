@@ -202,9 +202,8 @@ public struct CrossfadePlanner: Sendable {
 extension CrossfadePlanner {
     /// Convenience: derives `inAlbumOrder` from the two tracks and the queue.
     ///
-    /// Returns `true` when both tracks share an `albumKey`, the incoming track is the immediate
-    /// next index (or first track of the next disc), and the queue is playing that album in its
-    /// own order without shuffle.
+    /// In order means both tracks share an `albumKey`, the incoming track is the immediate
+    /// next index (or first track of the next disc), and the queue isn't shuffled.
     public func plan(
         outgoing: QueuedTrack,
         incoming: QueuedTrack,
@@ -220,7 +219,8 @@ extension CrossfadePlanner {
     }
 
     /// Returns `true` when the two tracks are consecutive in their shared album and the queue
-    /// is playing in album order.
+    /// isn't shuffled, however the album got there (its own page, a playlist, or Play Next,
+    /// which the same rule must keep gapless).
     public static func tracksAreInAlbumOrder(
         _ outgoing: QueuedTrack,
         _ incoming: QueuedTrack,
@@ -231,9 +231,7 @@ extension CrossfadePlanner {
               let inAlbum  = incoming.albumKey,
               outAlbum == inAlbum else { return false }
 
-        // Queue context must be the album playing in order.
-        guard queue.isPlayingContextInOrder,
-              queue.context?.kind == .album else { return false }
+        guard !queue.isShuffled else { return false }
 
         // Incoming must be the consecutive track after outgoing.
         return isConsecutive(after: outgoing, track: incoming)

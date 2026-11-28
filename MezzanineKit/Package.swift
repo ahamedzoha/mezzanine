@@ -39,6 +39,9 @@ let package = Package(
             dependencies: ["MezzanineKit"],
             resources: [.copy("Fixtures")]
         ),
+        // Drives `MusicEngine` in offline rendering over synthesized files: no audio device is
+        // used and no device setting is touched (rate switching runs against a fake).
+        .testTarget(name: "MezzaninePlaybackTests", dependencies: ["MezzaninePlayback", "MezzanineKit"]),
         // Talks to the real server. Skipped unless MEZZANINE_LIVE=1 (Scripts/live-test.sh).
         .testTarget(name: "MezzanineLiveTests", dependencies: ["MezzanineKit"]),
     ]

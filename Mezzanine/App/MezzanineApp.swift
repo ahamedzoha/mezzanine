@@ -39,6 +39,7 @@ struct MezzanineApp: App {
     @State private var subtitleSources = SubtitleSourceSettings()
     @State private var subtitleFinder = SubtitleFinder()
     @State private var music = MusicSession()
+    @State private var musicSound: MusicSoundSettings
     @State private var mediaFocus = MediaFocus()
     @State private var musicActions = MusicActions()
 
@@ -52,7 +53,10 @@ struct MezzanineApp: App {
         _session = State(initialValue: session)
         _player = State(initialValue: player)
         _playback = State(initialValue: PlaybackCoordinator(player: player, session: session))
-        _sound = State(initialValue: SoundSettings(route: AudioRouteMonitor(), player: player))
+        // One watch on the output for film and music sound.
+        let route = AudioRouteMonitor()
+        _sound = State(initialValue: SoundSettings(route: route, player: player))
+        _musicSound = State(initialValue: MusicSoundSettings(route: route))
     }
 
     var body: some Scene {
@@ -76,6 +80,7 @@ struct MezzanineApp: App {
                 .environment(watchlist)
                 .environment(spotlight)
                 .environment(music)
+                .environment(musicSound)
                 .environment(mediaFocus)
                 .environment(musicActions)
                 .task {
@@ -84,7 +89,8 @@ struct MezzanineApp: App {
                     playback.mediaFocus = mediaFocus
                     mediaFocus.playback = playback
                     mediaFocus.music = music
-                    music.configure(session: session, mediaFocus: mediaFocus)
+                    mediaFocus.sound = musicSound
+                    music.configure(session: session, mediaFocus: mediaFocus, sound: musicSound)
                     diagnostics.start(session: session, library: library, playback: playback, sound: sound)
                     #if DEBUG
                     // -DiagnosticsReport YES writes the report into the container after 15 s (tests).
@@ -125,7 +131,8 @@ struct MezzanineApp: App {
         .defaultSize(width: 1440, height: 900)
         .windowResizability(.contentMinSize)
         .commands { MezzanineCommands(center: commands, sound: sound, session: session, downloads: downloads, updater: updater,
-                                        actions: titleActions, library: library, diagnostics: diagnostics, music: music, musicActions: musicActions) }
+                                        actions: titleActions, library: library, diagnostics: diagnostics, music: music, musicSound: musicSound,
+                                        musicActions: musicActions) }
 
         Settings {
             SettingsView()
@@ -141,6 +148,8 @@ struct MezzanineApp: App {
                 .environment(remote)
                 .environment(spotlight)
                 .environment(music)
+                .environment(musicSound)
+                .environment(commands)
         }
 
         Window("Keyboard Shortcuts", id: "shortcuts") {

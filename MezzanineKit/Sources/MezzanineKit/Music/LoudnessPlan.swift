@@ -113,3 +113,19 @@ public struct LoudnessPlan: Sendable, Hashable, Codable {
         return Result(gainDB: min(max(db, minimumDB), maximumDB), limitedByPeak: limited)
     }
 }
+
+extension LoudnessPlan {
+    /// Whether `.auto` should use album gain for `track`: it sits next to its album neighbour in play
+    /// order. True when `previous` or `next` is on the same album and is the immediately preceding /
+    /// following track (disc and track numbers, first track of the next disc counts), and `isShuffled` is false.
+    public static func playsInAlbumOrder(_ track: QueuedTrack, previous: QueuedTrack?, next: QueuedTrack?, isShuffled: Bool) -> Bool {
+        guard !isShuffled, let albumKey = track.albumKey else { return false }
+        if let previous, previous.albumKey == albumKey, CrossfadePlanner.isConsecutive(after: previous, track: track) {
+            return true
+        }
+        if let next, next.albumKey == albumKey, CrossfadePlanner.isConsecutive(after: track, track: next) {
+            return true
+        }
+        return false
+    }
+}

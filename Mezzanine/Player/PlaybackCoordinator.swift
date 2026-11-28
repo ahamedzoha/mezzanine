@@ -732,8 +732,16 @@ final class PlaybackCoordinator {
         warmed.append(url)
         if warmed.count > 12 { warmed.removeFirst() }
         let headers = client.requestHeaders
-        Task.detached(priority: .utility) {
-            await MezzaninePlayer.prewarm(url: url, headers: headers)
+        Task {
+            // The server ends a file transfer when another file is asked for: a guess about
+            // what plays next never interrupts a song on its way. Warmed another time.
+            if await mediaFocus?.music?.isUsingServer() == true {
+                warmed.removeAll { $0 == url }
+                return
+            }
+            await Task.detached(priority: .utility) {
+                await MezzaninePlayer.prewarm(url: url, headers: headers)
+            }.value
             #if DEBUG
             print("PERF prewarmed \(target.ratingKey)")
             #endif

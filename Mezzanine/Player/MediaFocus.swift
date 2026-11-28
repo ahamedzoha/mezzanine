@@ -4,8 +4,9 @@ import Observation
 /// Coordinates who owns system Now Playing and media keys (`none | film | music`).
 ///
 /// - When a video starts, music pauses and releases Now Playing / remote commands.
-/// - When the video closes, clips/trailers (< 10 min) resume music automatically; films and
-///   episodes leave music paused with `pausedMusicForTitle` so the user can resume with ⌥Space.
+/// - When the video closes, `MusicSoundSettings.afterVideo` decides: by default clips and
+///   trailers (< 10 min) resume music, films and episodes leave it paused with
+///   `pausedMusicForTitle` so the user can resume with ⌥Space.
 /// - When music starts, any active video pauses.
 @MainActor
 @Observable
@@ -26,32 +27,40 @@ final class MediaFocus {
 
     @ObservationIgnored weak var music: MusicSession?
     @ObservationIgnored weak var playback: PlaybackCoordinator?
+    @ObservationIgnored weak var sound: MusicSoundSettings?
 
     func videoWillStart(title: String, duration: TimeInterval) {
+        // Another video in the same sitting (Up Next, a film after its trailer) keeps what the
+        // first one interrupted.
+        let followsAVideo = owner == .film
         owner = .film
         pausedMusicForTitle = nil
-        if let music, music.isPlaying {
+        if let music, music.isPlayingOrStarting {
             musicWasPlayingBeforeVideo = true
             pausedVideoDuration = duration
             pausedVideoTitle = title
-            music.pauseForVideo()
+        } else if followsAVideo, musicWasPlayingBeforeVideo {
+            // The longest of them decides.
+            pausedVideoDuration = max(pausedVideoDuration, duration)
+            pausedVideoTitle = title
         } else {
             musicWasPlayingBeforeVideo = false
             pausedVideoDuration = 0
             pausedVideoTitle = nil
-            music?.deactivateNowPlaying()
         }
+        // Pauses what plays, and gives up Now Playing and a switched output rate.
+        music?.pauseForVideo()
     }
 
     func videoDidClose() {
         guard owner == .film else { return }
         if musicWasPlayingBeforeVideo {
             musicWasPlayingBeforeVideo = false
-            let wasShortClip = pausedVideoDuration > 0 && pausedVideoDuration < 600
+            let resumes = (sound?.afterVideo ?? .resumeShortVideos).resumes(afterVideoLasting: pausedVideoDuration)
             let title = pausedVideoTitle
             pausedVideoDuration = 0
             pausedVideoTitle = nil
-            if wasShortClip {
+            if resumes {
                 pausedMusicForTitle = nil
                 owner = .music
                 music?.resumeFromMediaFocus()

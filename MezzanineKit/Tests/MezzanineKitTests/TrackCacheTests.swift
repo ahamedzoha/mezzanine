@@ -9,10 +9,23 @@ final class FakeFileServer: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var honoursRange = true
     nonisolated(unsafe) static var truncateAfter: Int?
     nonisolated(unsafe) static var status = 200
+    /// How many requests are cut off (all of them when nil and `truncateAfter` is set).
+    nonisolated(unsafe) static var cuts: Int?
+    /// How long each answer takes to start.
+    nonisolated(unsafe) static var delay: TimeInterval = 0
+    nonisolated(unsafe) static var active = 0
+    nonisolated(unsafe) static var mostActive = 0
     static let lock = NSLock()
+    private var isCounted = false
+    private var isStopped = false
 
-    static func reset(body: Data, honoursRange: Bool = true, truncateAfter: Int? = nil, status: Int = 200) {
+    static func reset(body: Data, honoursRange: Bool = true, truncateAfter: Int? = nil, status: Int = 200,
+                      cuts: Int? = nil, delay: TimeInterval = 0) {
         lock.lock()
+        self.cuts = cuts
+        self.delay = delay
+        active = 0
+        mostActive = 0
         self.body = body
         self.requests = []
         self.honoursRange = honoursRange
@@ -27,9 +40,35 @@ final class FakeFileServer: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         Self.lock.lock()
         Self.requests.append(request)
+        Self.active += 1
+        Self.mostActive = max(Self.mostActive, Self.active)
+        isCounted = true
+        let delay = Self.delay
+        Self.lock.unlock()
+        guard delay > 0 else { return answer() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            Self.lock.lock()
+            let stopped = isStopped
+            Self.lock.unlock()
+            if !stopped { answer() }
+        }
+    }
+
+    private func leave() {
+        Self.lock.lock()
+        if isCounted { Self.active -= 1 }
+        isCounted = false
+        Self.lock.unlock()
+    }
+
+    private func answer() {
+        Self.lock.lock()
         let body = Self.body
         let honours = Self.honoursRange
-        let cut = Self.truncateAfter
+        var cut = Self.truncateAfter
+        if let left = Self.cuts {
+            if left > 0 { Self.cuts = left - 1 } else { cut = nil }
+        }
         let status = Self.status
         Self.lock.unlock()
         guard status == 200 else {
@@ -62,12 +101,21 @@ final class FakeFileServer: URLProtocol, @unchecked Sendable {
         if failAfter {
             // Let the delegate see the bytes before the connection drops.
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { [self] in
+                leave()
                 client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
             }
-        } else { client?.urlProtocolDidFinishLoading(self) }
+        } else {
+            leave()
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        Self.lock.lock()
+        isStopped = true
+        Self.lock.unlock()
+        leave()
+    }
 }
 
 @Suite(.serialized) struct TrackCacheTests {
@@ -182,6 +230,89 @@ final class FakeFileServer: URLProtocol, @unchecked Sendable {
         #expect(await cache.cachedFile(partID: 10) != nil)
         #expect(await cache.cachedFile(partID: 12) != nil)
         #expect(await cache.totalBytes() >= 30_000)
+    }
+
+    @Test func downloadsTakeTurns() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(10_000), delay: 0.05)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for id in 40..<44 { group.addTask { _ = try await cache.fetch(self.source(id)) } }
+            try await group.waitForAll()
+        }
+        #expect(FakeFileServer.requests.count == 4)
+        #expect(FakeFileServer.mostActive == 1)
+    }
+
+    @Test func aWaitedDownloadStopsABackgroundOne() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(10_000), delay: 0.3)
+        let background = Task { try await cache.fetch(source(50)) }
+        while FakeFileServer.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        let waited = try await cache.fetch(source(51), urgent: true)
+        #expect(waited.lastPathComponent == "51.flac")
+        await #expect(throws: CancellationError.self) { _ = try await background.value }
+        #expect(FakeFileServer.mostActive == 1)
+        // It can be had afterwards.
+        _ = try await cache.fetch(source(50))
+        #expect(await cache.cachedFile(partID: 50) != nil)
+    }
+
+    @Test func onlyBackgroundDownloadsAreCancelled() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(10_000), delay: 0.2)
+        #expect(await !cache.isTransferring)
+        let waited = Task { try await cache.fetch(source(55), urgent: true) }
+        while FakeFileServer.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await cache.isTransferring)
+        await cache.cancelBackgroundTransfers()
+        _ = try await waited.value
+        #expect(await !cache.isTransferring)
+        let background = Task { try await cache.fetch(source(56)) }
+        while FakeFileServer.requests.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        await cache.cancelBackgroundTransfers()
+        await #expect(throws: CancellationError.self) { _ = try await background.value }
+    }
+
+    @Test func aDroppedWaitedDownloadIsAskedForAgainFromWhereItStopped() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let body = bytes(40_000)
+        FakeFileServer.reset(body: body, truncateAfter: 12_000, cuts: 2)
+        let url = try await cache.fetchForPlayback(source(60))
+        #expect(try Data(contentsOf: url) == body)
+        #expect(FakeFileServer.requests.map { $0.value(forHTTPHeaderField: "Range") }
+            == [nil, "bytes=12000-", "bytes=24000-"])
+    }
+
+    @Test func retriesStopAfterTheAttempts() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(40_000), truncateAfter: 1_000)
+        await #expect(throws: (any Error).self) { _ = try await cache.fetchForPlayback(source(61)) }
+        #expect(FakeFileServer.requests.count == 3)
+    }
+
+    @Test func aSlowRetryGivesUpWhenPatienceRunsOut() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(40_000), truncateAfter: 1_000, cuts: 1)
+        let first = Task { try await cache.fetchForPlayback(source(62), patience: .milliseconds(200)) }
+        while FakeFileServer.requests.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+        FakeFileServer.lock.withLock { FakeFileServer.delay = 2 }
+        let began = ContinuousClock.now
+        await #expect(throws: (any Error).self) { _ = try await first.value }
+        #expect(ContinuousClock.now - began < .seconds(1))
+    }
+
+    @Test func httpErrorsAreNotRetried() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: Data(), status: 404)
+        await #expect(throws: TrackCacheError.http(status: 404)) { _ = try await cache.fetchForPlayback(source(63)) }
+        #expect(FakeFileServer.requests.count == 1)
     }
 
     @Test func headReadsTheFirstBytes() async throws {

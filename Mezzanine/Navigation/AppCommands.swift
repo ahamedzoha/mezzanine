@@ -368,6 +368,7 @@ struct MezzanineCommands: Commands {
     let library: LibraryStore
     let diagnostics: Diagnostics
     let music: MusicSession
+    let musicSound: MusicSoundSettings
     let musicActions: MusicActions
 
     private var downloadTitle: String {
@@ -426,6 +427,63 @@ struct MezzanineCommands: Commands {
 
     private func removeCurrentDownload() { center.downloadRemoval = removableDownload }
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    private var hasMusicLibrary: Bool { center.isSignedIn && !center.musicSections.isEmpty }
+
+    /// A Controls menu key; none while a film owns the window.
+    private func musicShortcut(_ key: MusicKey) -> KeyboardShortcut? {
+        center.isPlayerOpen ? nil : MusicShortcuts.shared.menuShortcut(key)
+    }
+
+    /// Controls ▸ Equalizer: the current output's, as in Settings ▸ Music.
+    private var equalizerMenu: some View {
+        let equalizer = musicSound.equalizer
+        let preset = equalizer.matchingPreset
+        return Menu("Equalizer") {
+            Group {
+                Toggle(MusicKey.toggleEqualizer.menuTitle, isOn: Binding(
+                    get: { equalizer.isEnabled }, set: { _ in musicSound.toggleEqualizer() }))
+                    .keyboardShortcut(musicShortcut(.toggleEqualizer))
+                Divider()
+                ForEach(EqualizerSettings.Preset.allCases, id: \.self) { choice in
+                    Toggle(choice.label, isOn: Binding(get: { preset == choice }, set: { _ in musicSound.choosePreset(choice) }))
+                }
+                // The bands match no preset: said, not choosable.
+                if preset == nil {
+                    Toggle("Custom", isOn: .constant(true)).disabled(true)
+                }
+            }
+            .disabled(!musicSound.hasOutput)
+            Divider()
+            Toggle(MusicKey.compareEqualizer.menuTitle, isOn: Binding(
+                get: { musicSound.isComparing }, set: { _ in musicSound.toggleCompare() }))
+                .keyboardShortcut(musicShortcut(.compareEqualizer))
+                .disabled(!musicSound.canCompare)
+            Button(MusicKey.equalizerSettings.menuTitle) {
+                UserDefaults.standard.set("music", forKey: "settingsTab")
+                UserDefaults.standard.set(true, forKey: "revealMusicEqualizer")
+                openSettings()
+            }
+            .keyboardShortcut(musicShortcut(.equalizerSettings))
+        }
+    }
+
+    /// Controls ▸ Crossfade: on or off at the remembered length, or a length.
+    private var crossfadeMenu: some View {
+        Menu("Crossfade") {
+            Toggle(MusicKey.toggleCrossfade.menuTitle, isOn: Binding(
+                get: { musicSound.isCrossfadeOn }, set: { _ in musicSound.toggleCrossfade() }))
+                .keyboardShortcut(musicShortcut(.toggleCrossfade))
+            Divider()
+            Toggle("Off", isOn: Binding(get: { !musicSound.isCrossfadeOn }, set: { _ in musicSound.chooseCrossfade(.off) }))
+            ForEach(MusicSoundWords.crossfadeChoices(including: musicSound.crossfadeLength), id: \.self) { length in
+                Toggle(MusicSoundWords.seconds(length), isOn: Binding(
+                    get: { musicSound.crossfade.length.map { MusicSoundWords.sameLength($0, length) } ?? false },
+                    set: { _ in musicSound.chooseCrossfade(.seconds(length)) }))
+            }
+        }
+    }
 
     private func musicPage(_ title: String, _ slice: MusicSlice, _ key: Character, in library: PlexLibrarySection) -> some View {
         Button(title) { center.go(to: .musicSlice(library.key, slice)) }
@@ -790,12 +848,20 @@ struct MezzanineCommands: Commands {
                     Button(MusicKey.rate0.menuTitle) { music.rateCurrent(0) }
                         .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.rate0) : nil)
                 }
-                Divider()
-                // The room itself is Music M3: until then this shows the album of what plays.
-                Button("Now Playing") { musicActions.showPlaying() }
-                    .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.nowPlaying) : nil)
             }
             .disabled(!musicActive)
+            Divider()
+            // How music sounds: set with or without a song playing.
+            Group {
+                equalizerMenu
+                crossfadeMenu
+            }
+            .disabled(!hasMusicLibrary)
+            Divider()
+            // The room itself is Music M3: until then this shows the album of what plays.
+            Button("Now Playing") { musicActions.showPlaying() }
+                .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.nowPlaying) : nil)
+                .disabled(!musicActive)
         }
     }
 }
