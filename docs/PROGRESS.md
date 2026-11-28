@@ -10,7 +10,28 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 Tautulli and Playbill integrations); the owner picks the order. **Music is next** (the owner's call,
 2026-11-28; plan in `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`): M0
 and M1 are done and shipped in 1.1.0 (library, pages, Now Playing bar, gapless engine, leveling, keys,
-plays counted). Music M2 (engine depth) shipped in 1.2.0. **Next: Music M3.**
+plays counted). Music M2 (engine depth) shipped in 1.2.0. **Next: Music M4, radio** (owner,
+2026-11-29, in a new session; **M3 is not built**: no Now Playing room, lyrics, spectrum, menu-bar
+player or sleep timer yet). See "Handoff: Music M4" below.
+
+## Handoff: Music M4 (client-side radio and similar-music playback)
+
+- Scope: the plan's "Radio" bullet and M4 row: Plex's stations rebuilt locally (Library, Deep Cuts,
+  Time Travel, Random Album), artist / album / track radio, Mezzanine DJs, a path between two tracks,
+  and endless "keep playing similar"; the sidebar Radio row, station tiles on the Music root, Start
+  Radio (⌃⌘R in the plan) in menus and item menus. Names are ours, not Plexamp's.
+- Rules: **no Plex play queues** (station keys answer 404 to every GET; build everything from
+  read-only calls: `sort=random`, `sort=ratingCount:asc`, year spans, `/nearest`, `/similar`,
+  `computePath`); no server writes; never offer delete.
+- Already there: `MusicQueue.continuesWithSimilar` / `needsMoreSimilar` and
+  `append(contextTracks:)` (nothing calls the refill yet), `QueueContext.Kind.radio` and `.mix`,
+  `PlexServerClient+Music` (`nearest`, `similar`, `computePath`, popular leaves, batched metadata).
+  New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
+  thresholds). Crossfade and leveling already work for any queue.
+- Process: `/impeccable` round with the owner's pick before any radio screen, `apple:hig-reviewer`
+  before the milestone closes, rebindable key plus menu item per action. Pace (owner): small tasks
+  with a stop point, interfaces first, parallel worktrees (`Scripts/worktree-setup.sh`), one review
+  round, status at each stop point; show the task list before starting.
 
 ## 2026-11-29 — Music M2 (shipped in 1.2.0)
 
@@ -29,6 +50,11 @@ Owner's call (2026-11-29): with the equalizer or crossfade on, a song someone is
 always downloads whole first (`DownloadPlan.maxStartWait`); with both off, one expected to take over
 1.5 s still streams.
 
+Owner's call (2026-11-29, after trying 1.2.0): albums played in order **stay gapless** even with
+crossfade on; no setting to change that. Checked in a muted app run with 6 s crossfade: album
+neighbours joined gapless, a non-neighbour crossfaded, and an uncached first song waited for the
+whole file (2.8 s) and played on the native path. To hear a crossfade: shuffle, or a mixed queue.
+
 Found in the fix pass
 - On the direct connection (port 32400) the Plex server cuts a running file transfer when another
   file's starts (`URLError -1005`). `TrackCache` now runs one transfer at a time with the awaited song
@@ -40,14 +66,13 @@ Found in the fix pass
 
 Not checked: any real sample-rate change (device rate was only read), switching output during
 playback, listening by ear, a real video with the After a video choices, VoiceOver by ear, Full
-Keyboard Access, or the new tests on the CI runner.
+Keyboard Access. (The new tests passed on the CI runner at release.)
 
 Known problems: joins between decks with rate conversion can be a few milliseconds off; the
 streaming path cannot apply a leveling gain above full volume; a switched sample rate is not restored
 after a crash; repeat all with shuffle has no gapless or crossfade join at the wrap; on a slow
 connection, with the equalizer or crossfade on, a song can load for a long time before it starts (the
-wait has no limit; the live app run for this rule wasn't done, only its unit test); seeking while a
-song is still being fetched is ignored; the same one-transfer rule probably affects the film Up Next
+wait has no limit); seeking while a song is still being fetched is ignored; the same one-transfer rule probably affects the film Up Next
 prewarm and offline film downloads (not tested); not checked with a real video: the download cancel
 and prewarm hold during film use.
 
@@ -62,7 +87,7 @@ Open, waiting on the owner:
 - Cast's Connecting/Cancel and failure panels haven't been seen on the TV (only on the Mac).
 - Whether the logo still goes missing in full screen (see the grey-band entry).
 
-Next (owner, 2026-11-16): the phone-as-remote spike (ROADMAP 3.7), then the roadmap order. The GitHub Pages website is up (2026-11-24);
+After Music (owner, 2026-11-16): the phone-as-remote spike (ROADMAP 3.7), then the roadmap order. The GitHub Pages website is up (2026-11-24);
 donations wait for the Patreon page.
 
 ## 2026-11-28 — 1.1.0: Music (M1) released
