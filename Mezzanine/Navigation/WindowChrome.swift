@@ -10,17 +10,22 @@ struct WindowChrome: NSViewRepresentable {
     let hidden: Bool
     /// Also hide the toolbar (and with it the window buttons). Only the player does this.
     var hidesToolbar = false
+    /// The Now Playing room: the toolbar hides but the window keeps its close, minimise and zoom
+    /// buttons (SwiftUI hides them with the toolbar; outside full screen they come back here).
+    var keepsWindowButtons = false
 
     func makeNSView(context: Context) -> ChromeView { ChromeView() }
 
     func updateNSView(_ view: ChromeView, context: Context) {
         view.hidesToolbar = hidesToolbar
         view.chromeHidden = hidden
+        view.keepsWindowButtons = keepsWindowButtons
     }
 
     final class ChromeView: NSView {
         var hidesToolbar = false { didSet { if hidesToolbar != oldValue { apply() } } }
         var chromeHidden = false { didSet { if chromeHidden != oldValue { apply() } } }
+        var keepsWindowButtons = false { didSet { if keepsWindowButtons != oldValue { apply() } } }
         private var observers: [NSObjectProtocol] = []
         private var toolbarWatch: NSKeyValueObservation?
         private weak var watchedToolbar: NSToolbar?
@@ -102,6 +107,11 @@ struct WindowChrome: NSViewRepresentable {
             window.titlebarSeparatorStyle = chromeHidden ? .none : .automatic
             applyFullScreenOptions(window)
             hideFullScreenTitleBar(window)
+            showWindowButtons(window)
+            // SwiftUI hides the title bar in its own update, which can land after this one.
+            DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in
+                if let window = self?.window { self?.showWindowButtons(window) }
+            } }
             watch(window)
             #if DEBUG
             if trace != nil { print("CHROME apply opts=\(NSApp.presentationOptions.rawValue)"); lastTrace = "" }
@@ -139,12 +149,12 @@ struct WindowChrome: NSViewRepresentable {
                     }
                 }
             }
-            if playerOwns, watchdog == nil {
+            if playerOwns || keepsWindowButtons, watchdog == nil {
                 watchdog = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
                     guard self != nil else { timer.invalidate(); return }
                     MainActor.assumeIsolated { self?.reapplyIfDrifted() }
                 }
-            } else if !playerOwns {
+            } else if !playerOwns && !keepsWindowButtons {
                 watchdog?.invalidate()
                 watchdog = nil
             }
@@ -153,6 +163,7 @@ struct WindowChrome: NSViewRepresentable {
         /// Full screen only: in a window the re-shown toolbar is masked (transparent, items
         /// hidden), and hiding it again there would resize the window by 20 pt each time.
         private func reapplyIfDrifted() {
+            if keepsWindowButtons, let window { showWindowButtons(window) }
             guard playerOwns, let window, window.styleMask.contains(.fullScreen) else { return }
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "ChromeWatchOff") { return }  // shows the bug, for comparison
@@ -182,6 +193,23 @@ struct WindowChrome: NSViewRepresentable {
             trace?.invalidate()
             trace = nil
             #endif
+        }
+
+        /// The room in a window: the title bar container and its view stay shown with only the
+        /// toolbar inside hidden, so the window buttons remain. Undone when the room closes (the
+        /// toolbar view is shown again; SwiftUI brings the rest back with the toolbar).
+        private func showWindowButtons(_ window: NSWindow) {
+            guard !window.styleMask.contains(.fullScreen),
+                  let titlebar = window.standardWindowButton(.closeButton)?.superview,
+                  let container = titlebar.superview else { return }
+            let toolbarView = titlebar.subviews.first { String(describing: type(of: $0)).contains("NSToolbarView") }
+            if keepsWindowButtons {
+                if container.isHidden { container.isHidden = false }
+                if titlebar.alphaValue < 1 { titlebar.alphaValue = 1 }
+                if toolbarView?.isHidden == false { toolbarView?.isHidden = true }
+            } else if toolbarView?.isHidden == true {
+                toolbarView?.isHidden = false
+            }
         }
 
         /// In full screen the title bar lives in a separate AppKit window over the top of the

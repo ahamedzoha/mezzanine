@@ -19,6 +19,33 @@
         "value": "sf pro text",
         "createdAt": "2026-11-28T21:57:34.156Z",
         "reason": "SF Pro Text is the text optical size of SF Pro, the documented family (Claude: DESIGN.md typography)"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          ".impeccable/review/music-m3/assigned.html"
+        ],
+        "createdAt": "2026-11-28T22:17:25.968Z",
+        "reason": "Claude: throwaway M3 decision sketch (gitignored); the cover-coloured room wash is the Bias Light design in DESIGN.md, and the round is closed"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          ".impeccable/review/music-m3/wall.html"
+        ],
+        "createdAt": "2026-11-28T22:17:25.982Z",
+        "reason": "Claude: throwaway M3 decision sketch (gitignored); the cover-coloured room wash is the Bias Light design in DESIGN.md, and the round is closed"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          ".impeccable/review/music-m3/screen.html"
+        ],
+        "createdAt": "2026-11-28T22:17:25.994Z",
+        "reason": "Claude: 34 pt display title at 1.1 in a throwaway decision sketch; the round is closed"
       }
     ]
   }

@@ -72,7 +72,8 @@ struct AppShell: View {
         // material, no title (AppKit draws those above SwiftUI content).
         .toolbarVisibility(filmOwnsToolbar ? .hidden : .visible, for: .windowToolbar)
         .toolbarBackgroundVisibility(filmOwnsToolbar || !showsLibrary ? .hidden : .automatic, for: .windowToolbar)
-        .background(WindowChrome(hidden: filmOwnsToolbar || !showsLibrary, hidesToolbar: filmOwnsToolbar))
+        .background(WindowChrome(hidden: filmOwnsToolbar || !showsLibrary, hidesToolbar: filmOwnsToolbar,
+                                 keepsWindowButtons: music.isRoomShown && !playback.ownsWindow))
         // Never inside the player's opening animation: SwiftUI then animates the window's size
         // too, and loses the toolbar's height again on every frame (the window shrank to its
         // minimum each time a film opened).

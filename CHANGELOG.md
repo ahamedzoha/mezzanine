@@ -3,7 +3,7 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
-## 1.3.0 — unreleased
+## 1.3.0 — 2026-11-29
 
 - **Now Playing.** Click the bar, or press ⌘L, and the song fills the window: the cover lit by
   its own music, the current lyric under it, and the transport beside it. Lyrics, Up Next and

@@ -31,7 +31,7 @@ asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next sessi
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### M3: Now Playing room (size L) — built 2026-11-29, see the entry below; release as 1.3.0 after the owner looks at it
+### M3: Now Playing room (size L) — shipped in 1.3.0 (2026-11-29); next: M4
 
 - Scope (plan): full-window Now Playing room (the bar slides it up; ⌘L), synced lyrics (LRCLIB on by
   default, Plex lyrics a first try; Settings can turn lookups off and says what is sent), Up Next
@@ -59,7 +59,7 @@ asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next sessi
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
 
-## 2026-11-29 — Music M3: Now Playing room, lyrics, menu-bar player, sleep timer (1.3.0, unreleased)
+## 2026-11-29 — Music M3: Now Playing room, lyrics, menu-bar player, sleep timer (released in 1.3.0)
 
 Built (solo Opus session, no agents): `/impeccable` round in-thread (three sketches, the owner picked
 "Lit screen"; brief `.impeccable/surfaces/mezzanine-music-nowplayingroom-swift.md`), then:
@@ -89,8 +89,12 @@ they now use the two brightest corners lifted to lamp brightness.
 Not checked (the owner was using the Mac, so screen captures stopped): the menu-bar player's
 window (the item is in the menu bar and opens by script), the Up Next and History panels on screen,
 drag to reorder, the sleep timer's fade by ear, Settings ▸ Music's new sections on screen, window
-narrower than 1,180 pt, VoiceOver, Full Keyboard Access. Possible HIG issue to look at: in the room
-the traffic-light buttons may be hidden with the toolbar (as for films); the room should keep them.
+narrower than 1,180 pt, VoiceOver, Full Keyboard Access. Owner's call: the room keeps the window buttons.
+SwiftUI hides the whole title-bar container (`NSTitlebarContainerView`) with the toolbar, buttons
+included; while the room is open `WindowChrome(keepsWindowButtons:)` shows it again with only the
+`NSToolbarView` inside hidden, re-applied after SwiftUI's update and by the 1 s watch (windowed only;
+films still hide everything). Checked: buttons shown in the room, toolbar back after Esc, window size
+unchanged.
 Controls ▸ AirPlay is still missing (no public API opens the AirPlay picker from a menu); the room
 and the bar carry the AirPlay button.
 
