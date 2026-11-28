@@ -262,7 +262,7 @@ optional; Plex alone remains a complete app.
 | M1 | Music library, pages, search, Now Playing bar, local queue and basic playback | L | Done 2026-11-28 (1.1.0) |
 | M2 | Crossfades, auto leveling, EQ, sample-rate matching and engine fallback | L | Done 2026-11-29 (1.2.0) |
 | M3 | Now Playing room, synced lyrics, spectrum, menu-bar player and sleep timer | L | Planned |
-| M4 | Client-side radio and similar-music playback | M | Next (owner, 2026-11-29) |
+| M4 | Client-side radio and similar-music playback | M | Planned |
 | M5 | Library facets, smart mixes, playlist editing, Spotlight and Shortcuts | L | Planned |
 | M6 | Services framework and ListenBrainz / Last.fm scrobbling | L | Planned |
 | M7 | Tautulli stats, Plex fallback, listening diary and year in review | M | Planned |

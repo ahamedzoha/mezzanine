@@ -11,6 +11,13 @@ and an `apple:hig-reviewer` pass before its milestone closes. Every player actio
 rebindable key and a menu item. Binge flow (skip intro/credits, Up Next autoplay) is a
 first-class feature.
 
+## How to work (owner, 2026-11-29, trial)
+
+No subagents and no other agents: the main session does all the work itself, sequentially, on
+Opus 5. This replaces the agent steps below (`/impeccable` and the HIG review run in-thread). Show
+the task list before building and say the state at each stop point. Details and the M2 baseline to
+compare against: `docs/PROGRESS.md` ▸ "Handoff: next session".
+
 ## Commands
 
 ```bash

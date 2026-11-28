@@ -10,16 +10,46 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 Tautulli and Playbill integrations); the owner picks the order. **Music is next** (the owner's call,
 2026-11-28; plan in `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`): M0
 and M1 are done and shipped in 1.1.0 (library, pages, Now Playing bar, gapless engine, leveling, keys,
-plays counted). Music M2 (engine depth) shipped in 1.2.0. **Next: Music M4, radio** (owner,
-2026-11-29, in a new session; **M3 is not built**: no Now Playing room, lyrics, spectrum, menu-bar
-player or sleep timer yet). See "Handoff: Music M4" below.
+plays counted). Music M2 (engine depth) shipped in 1.2.0. **Not built: M3** (the room) and
+everything after it. **Next: the owner picks M3 or M4 at the start of the next session** (M4 was
+asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next session" below.
 
-## Handoff: Music M4 (client-side radio and similar-music playback)
+## Handoff: next session
 
-- Scope: the plan's "Radio" bullet and M4 row: Plex's stations rebuilt locally (Library, Deep Cuts,
-  Time Travel, Random Album), artist / album / track radio, Mezzanine DJs, a path between two tracks,
-  and endless "keep playing similar"; the sidebar Radio row, station tiles on the Music root, Start
-  Radio (⌃⌘R in the plan) in menus and item menus. Names are ours, not Plexamp's.
+### How to work (owner, 2026-11-29: a trial to compare pace and token use with M2)
+
+- **No subagents and no other agents** (no Sonnet, Luna or Gemini, no Orca worktrees). The main
+  session does everything itself on **Opus 5**, one task after another.
+- `/impeccable` and the HIG review still happen, in-thread (the HIG skills, not the
+  `apple:hig-reviewer` agent; no sketcher or reviewer agents).
+- Show the task list first (small tasks with a stop point), say the state at each stop point, one
+  verification pass, one review round, then docs.
+- Note at the end: wall time and token use, to compare with M2.
+- M2 baseline: 1 session, first agent started 28 Nov 19:06, 1.2.0 release commit 29 Nov 02:59
+  (about 8 h, including a wait for the 5-hour limit that ended at 21:40 and time waiting on the
+  owner). Reported subagent tokens: engine 661k (84 min), its fix pass 826k (37 min), Settings UI
+  408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
+  not measured.
+
+### M3: Now Playing room (size L)
+
+- Scope (plan): full-window Now Playing room (the bar slides it up; ⌘L), synced lyrics (LRCLIB on by
+  default, Plex lyrics a first try; Settings can turn lookups off and says what is sent), Up Next
+  and History in the room, spectrum (still under Reduce Motion), menu-bar mini player, music sleep
+  timer; Controls ▸ AirPlay left from the M1 HIG pass.
+- Already there: kit `LRC`, `PlexServerClient.lyrics` (answers empty on the owner's server, M0),
+  kit `SleepTimer` (used by films only), the room-light style, `MusicQueue` up next and history,
+  `MusicEngine`'s graph for a tap. Missing: LRCLIB client and cache, every screen, the menu-bar item.
+- M0 facts: LRCLIB `get` returns `syncedLyrics` / `plainLyrics` / `instrumental`, matched within
+  about 2 s of duration, 404 on a miss, generic User-Agent; at most 5 lookups per live test run.
+  Real lyrics never in logs, fixtures or public pictures.
+
+### M4: client-side radio and similar-music playback (size M, doesn't need M3)
+
+- Scope: Plex's stations rebuilt locally (Library, Deep Cuts, Time Travel, Random Album), artist /
+  album / track radio, Mezzanine DJs, a path between two tracks, endless "keep playing similar"; the
+  sidebar Radio row, station tiles on the Music root, Start Radio (⌃⌘R in the plan) in menus and
+  item menus. Names are ours, not Plexamp's.
 - Rules: **no Plex play queues** (station keys answer 404 to every GET; build everything from
   read-only calls: `sort=random`, `sort=ratingCount:asc`, year spans, `/nearest`, `/similar`,
   `computePath`); no server writes; never offer delete.
@@ -28,10 +58,6 @@ player or sleep timer yet). See "Handoff: Music M4" below.
   `PlexServerClient+Music` (`nearest`, `similar`, `computePath`, popular leaves, batched metadata).
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
-- Process: `/impeccable` round with the owner's pick before any radio screen, `apple:hig-reviewer`
-  before the milestone closes, rebindable key plus menu item per action. Pace (owner): small tasks
-  with a stop point, interfaces first, parallel worktrees (`Scripts/worktree-setup.sh`), one review
-  round, status at each stop point; show the task list before starting.
 
 ## 2026-11-29 — Music M2 (shipped in 1.2.0)
 
