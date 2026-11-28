@@ -31,7 +31,7 @@ asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next sessi
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### M3: Now Playing room (size L)
+### M3: Now Playing room (size L) — built 2026-11-29, see the entry below; release as 1.3.0 after the owner looks at it
 
 - Scope (plan): full-window Now Playing room (the bar slides it up; ⌘L), synced lyrics (LRCLIB on by
   default, Plex lyrics a first try; Settings can turn lookups off and says what is sent), Up Next
@@ -58,6 +58,49 @@ asked for on 2026-11-29 while M3 was thought finished). See "Handoff: next sessi
   `PlexServerClient+Music` (`nearest`, `similar`, `computePath`, popular leaves, batched metadata).
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
+
+## 2026-11-29 — Music M3: Now Playing room, lyrics, menu-bar player, sleep timer (1.3.0, unreleased)
+
+Built (solo Opus session, no agents): `/impeccable` round in-thread (three sketches, the owner picked
+"Lit screen"; brief `.impeccable/surfaces/mezzanine-music-nowplayingroom-swift.md`), then:
+- Kit: `LRCLIBClient` (`get`, then `search` by title and artist with the closest length within 2 s;
+  synced beats plain) and `LyricsFinder` (Plex lyric stream first, then LRCLIB; answers and misses
+  cached on disk under Caches/Lyrics, misses retried after 14 days, failures never cached);
+  `SpectrumAnalyzer` (Hann FFT, 32 log bands 40 Hz–16 kHz) and `SpectrumSmoother`; `SleepTimer`
+  gains `.endOfQueue`. `MusicEngine.setSpectrumHandler` taps the node before the main mixer (shows
+  the music at any volume), only while the room is open, and re-installs after a graph rebuild.
+- App: `NowPlayingRoom` / `RoomColumn` / `RoomPanels` / `RoomData`, `MusicMenuBar` (MenuBarExtra),
+  `MusicSession` room state, Up Next editing (move, remove, clear, play now, play again) and the
+  music sleep timer (fades the engine volume, then pauses); Controls ▸ Sleep Timer, Now Playing ⌘L
+  (now a toggle for the room), Lyrics ⌥⌘Y, Up Next ⌥⌘U, History; Settings ▸ Music ▸ Lyrics and
+  Menu Bar. DEBUG: `-NowPlayingRoom YES`, `-RoomPanel lyrics|upNext|history`, `-SpectrumTrace YES`
+  (prints `SPECTRUM max= mean=`), `-LyricsSource plex|lrclib|none`; logs `LYRICS <source> <timed|plain> <n> lines`
+  (never the words).
+
+Checked: `swift test` 345 kit (11 new), 85 playback, 3 live-target; the app builds; muted Debug
+runs with play reporting off (`ACTION music timeline` only): the room opens over the library with
+the toolbar hidden, the spectrum reads 0.5–0.8 peaks while playing, LRCLIB found timed lyrics for
+the test song (3 lookups in all this session), the lyric line and the Lyrics panel follow the song,
+Up Next lists the queue. Found and fixed in the run: the Controls menu's Sleep Timer read the music
+session from the environment (menu commands have none: crash at launch); the bars used the cover's
+top-left UltraBlur corner, which can be near black (#2a0405 on the test album), so they vanished:
+they now use the two brightest corners lifted to lamp brightness.
+
+Not checked (the owner was using the Mac, so screen captures stopped): the menu-bar player's
+window (the item is in the menu bar and opens by script), the Up Next and History panels on screen,
+drag to reorder, the sleep timer's fade by ear, Settings ▸ Music's new sections on screen, window
+narrower than 1,180 pt, VoiceOver, Full Keyboard Access. Possible HIG issue to look at: in the room
+the traffic-light buttons may be hidden with the toolbar (as for films); the room should keep them.
+Controls ▸ AirPlay is still missing (no public API opens the AirPlay picker from a menu); the room
+and the bar carry the AirPlay button.
+
+Known limits: the room's bare keys (Space, arrows, Y/Q/H, N, S, R) are fixed, each with a
+rebindable Controls item; the room's lyric line follows the 250 ms position timer (a line can turn up
+to a quarter second late); End of Song pauses 0.3 s before the end, so Play finishes the song;
+"keep playing similar" (M4) is not yet stopped by End of Queue because nothing calls it yet.
+
+Pace (trial vs M2): M3 build from 03:55 to about 04:20, one session, no agents, including the wait
+for the owner's pick. Token use isn't visible from inside the session; read it from the usage page.
 
 ## 2026-11-29 — Music M2 (shipped in 1.2.0)
 

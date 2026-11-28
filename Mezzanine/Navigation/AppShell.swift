@@ -13,6 +13,8 @@ struct AppShell: View {
     @Environment(SessionStore.self) private var session
     @Environment(PlaybackCoordinator.self) private var playback
     @Environment(MusicSession.self) private var music
+    @Environment(MusicActions.self) private var musicActions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppCommandCenter.self) private var commands
     @Environment(LibraryStore.self) private var library
     @Environment(NewEpisodeNotifier.self) private var notifier
@@ -40,10 +42,17 @@ struct AppShell: View {
             // Once connected, the library stays on screen through reconnects.
             if showsLibrary {
                 split
-                    .disabled(playback.ownsWindow)
-                    .accessibilityHidden(playback.ownsWindow)
+                    .disabled(playback.ownsWindow || music.isRoomShown)
+                    .accessibilityHidden(playback.ownsWindow || music.isRoomShown)
             } else {
                 OnboardingView().navigationTitle("")
+            }
+        }
+        .overlay {
+            // The Now Playing room slides up from the bar; a film opening covers it.
+            if showsLibrary, music.isRoomShown, !playback.ownsWindow {
+                NowPlayingRoom()
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .overlay {
@@ -67,10 +76,13 @@ struct AppShell: View {
         // Never inside the player's opening animation: SwiftUI then animates the window's size
         // too, and loses the toolbar's height again on every frame (the window shrank to its
         // minimum each time a film opened).
-        .onChange(of: playback.ownsWindow, initial: true) { _, owns in
+        .onChange(of: playback.ownsWindow || music.isRoomShown, initial: true) { _, owns in
             var still = Transaction()
             still.disablesAnimations = true
             withTransaction(still) { filmOwnsToolbar = owns }
+        }
+        .onChange(of: playback.isPresented) { _, presented in
+            if presented, music.isRoomShown { musicActions.setRoom(false) }
         }
         .background(MainWindowWatcher(keyChanged: { commands.mainWindowIsKey = $0 },
                                       willClose: { if playback.isPresented { playback.close() } }))
@@ -331,6 +343,11 @@ struct AppShell: View {
             music.volume = 0
             music.play(tracks: tracks)
             try? await Task.sleep(for: .seconds(3))
+            // -NowPlayingRoom YES opens the room; -RoomPanel lyrics|upNext|history opens a panel in it.
+            if UserDefaults.standard.bool(forKey: "NowPlayingRoom") { musicActions.setRoom(true) }
+            if let panel = UserDefaults.standard.string(forKey: "RoomPanel").flatMap(RoomPanel.init(rawValue:)) {
+                musicActions.togglePanel(panel)
+            }
             let marks = (UserDefaults.standard.string(forKey: "MusicAutoSeek") ?? "").split(separator: ",").compactMap { Double($0) }
             for (i, mark) in marks.enumerated() {
                 if i > 0 { try? await Task.sleep(for: .seconds(11)) }

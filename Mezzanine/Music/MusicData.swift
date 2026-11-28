@@ -379,9 +379,40 @@ final class MusicActions {
         }
     }
 
-    /// Opens the page of whatever plays now (the Now Playing room itself is Music M3).
+    /// Opens or closes the Now Playing room (⌘L, the bar's art and name).
     func showPlaying() {
-        guard let track = music?.queue.current else { return }
-        if let album = track.albumKey { commands?.openMusic(album, .album) }
+        guard let music, music.queue.current != nil || music.isRoomShown else { return }
+        setRoom(!music.isRoomShown)
+    }
+
+    /// Opens the room on a panel, or closes that panel when it is already what shows (⌥⌘Y, ⌥⌘U).
+    func togglePanel(_ panel: RoomPanel) {
+        guard let music, music.queue.current != nil else { return }
+        if music.isRoomShown, music.roomPanel == panel {
+            music.roomPanel = nil
+        } else {
+            music.roomPanel = panel
+            if !music.isRoomShown { setRoom(true) }
+        }
+    }
+
+    func setRoom(_ shown: Bool) {
+        guard let music, music.isRoomShown != shown else { return }
+        withAnimation(Theme.Motion.room) { music.isRoomShown = shown }
+        if !shown { music.roomPanel = nil }
+        AccessibilityNotification.Announcement(shown ? "Now Playing" : "Closed Now Playing").post()
+    }
+
+    /// The playing song's album or artist page; the room steps aside.
+    func goToPlayingAlbum() {
+        guard let key = music?.queue.current?.albumKey else { return }
+        setRoom(false)
+        commands?.openMusic(key, .album)
+    }
+
+    func goToPlayingArtist() {
+        guard let key = music?.queue.current?.artistKey else { return }
+        setRoom(false)
+        commands?.openMusic(key, .artist)
     }
 }

@@ -1128,6 +1128,48 @@ public final class MusicEngine {
         endCurrent(finished, at: duration)
     }
 
+    // MARK: Spectrum
+
+    @ObservationIgnored private var spectrumHandler: (@MainActor ([Float]) -> Void)?
+
+    /// Band levels (0…1, 32 bands) for the Now Playing room, delivered on the main actor a few
+    /// dozen times a second while a handler is set. The tap sits before the volume (after the
+    /// equalizer and limiter), so it shows the music at any volume. Set nil to remove the tap (it
+    /// costs an FFT per buffer).
+    public func setSpectrumHandler(_ handler: (@MainActor ([Float]) -> Void)?) {
+        spectrumHandler = handler
+        installSpectrumTap()
+    }
+
+    /// The last node before the main mixer, so the spectrum shows the music at any volume.
+    private var spectrumNode: AVAudioNode { limiterSwitch?.output ?? limiter }
+
+    private func installSpectrumTap() {
+        let node = spectrumNode
+        node.removeTap(onBus: 0)
+        guard let handler = spectrumHandler, isLive else { return }
+        node.installAudioTap(bus: 0, bufferSize: 2048, block: Self.spectrumBlock(handler))
+    }
+
+    /// Built off the main actor: the tap's block runs on an audio thread (see the class note).
+    nonisolated private static func spectrumBlock(_ handler: @escaping @MainActor ([Float]) -> Void) -> AVAudioNodeTapBlock {
+        let analyzer = SpectrumAnalyzer()
+        let deliver = UncheckedSendable(handler)
+        return { buffer, _ in
+            guard let channels = buffer.floatChannelData else { return }
+            let frames = Int(buffer.frameLength), count = Int(buffer.format.channelCount)
+            guard frames > 0, count > 0 else { return }
+            var mono = [Float](repeating: 0, count: frames)
+            for c in 0..<count {
+                let channel = UnsafeBufferPointer(start: channels[c], count: frames)
+                for i in 0..<frames { mono[i] += channel[i] }
+            }
+            if count > 1 { let k = 1 / Float(count); for i in 0..<frames { mono[i] *= k } }
+            let levels = mono.withUnsafeBufferPointer { analyzer.levels($0, sampleRate: buffer.format.sampleRate) }
+            Task { @MainActor in deliver.value(levels) }
+        }
+    }
+
     // MARK: Output
 
     private func graphFormat() -> AVAudioFormat {
@@ -1175,6 +1217,7 @@ public final class MusicEngine {
         if isLive { try engine.connectNodes(engine.mainMixerNode, to: engine.outputNode, format: graphFormat()) }
         applyEqualizer()
         if !isLive { try engine.enableManualRenderingMode(.offline, format: graphFormat(), maximumFrameCount: 4096) }
+        installSpectrumTap()
         Self.log("RATE graph rebuilt at \(Int(rate)) Hz")
     }
 
@@ -1371,4 +1414,11 @@ public final class MusicEngine {
 
     /// How many frames the output runs behind the decks (the limiter's look-ahead).
     public var outputLatencyFrames: Int { limiterSwitch?.link.delay.load(ordering: .relaxed) ?? 0 }
+}
+
+/// Carries the main-actor spectrum handler into the tap's block, which only hops back to the
+/// main actor to call it.
+private struct UncheckedSendable<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }

@@ -63,6 +63,7 @@ final class SleepControl {
         switch timer.choice {
         case .off: "Off"
         case .endOfTitle: Self.endLabel(item)
+        case .endOfQueue: "End of Queue"
         case .minutes: timer.left(remaining: nil).map { "\(max(1, Int(($0 / 60).rounded(.up)))) min" } ?? "Off"
         }
     }
@@ -237,6 +238,7 @@ enum SleepWords {
         switch choice {
         case .off: "Off"
         case .endOfTitle: episode ? "End of Episode" : "End of Film"
+        case .endOfQueue: "End of Queue"
         case .minutes(let n): "\(n) Minutes"
         }
     }

@@ -95,6 +95,8 @@ enum Theme {
         /// Objects moving (posters lifting, the stage opening). No bounce.
         static let object = Animation.spring(response: 0.26, dampingFraction: 1)
         static let quick = Animation.easeOut(duration: 0.16)
+        /// The Now Playing room sliding up from the bar.
+        static let room = Animation.easeOut(duration: 0.35)
         /// Pointer lift: immediate, short, no bounce.
         static let lift = Animation.spring(response: 0.18, dampingFraction: 1)
         /// How long the pointer rests on a poster before the room and hero follow it.

@@ -858,9 +858,21 @@ struct MezzanineCommands: Commands {
             }
             .disabled(!hasMusicLibrary)
             Divider()
-            // The room itself is Music M3: until then this shows the album of what plays.
-            Button("Now Playing") { musicActions.showPlaying() }
+            MusicSleepMenu(music: music).disabled(!musicActive)
+            Divider()
+            Toggle("Now Playing", isOn: Binding(get: { music.isRoomShown }, set: { _ in musicActions.showPlaying() }))
                 .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.nowPlaying) : nil)
+                .disabled(!musicActive)
+            Toggle("Lyrics", isOn: Binding(get: { music.isRoomShown && music.roomPanel == .lyrics },
+                                          set: { _ in musicActions.togglePanel(.lyrics) }))
+                .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.lyrics) : nil)
+                .disabled(!musicActive)
+            Toggle("Up Next", isOn: Binding(get: { music.isRoomShown && music.roomPanel == .upNext },
+                                           set: { _ in musicActions.togglePanel(.upNext) }))
+                .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.upNext) : nil)
+                .disabled(!musicActive)
+            Toggle("History", isOn: Binding(get: { music.isRoomShown && music.roomPanel == .history },
+                                           set: { _ in musicActions.togglePanel(.history) }))
                 .disabled(!musicActive)
         }
     }

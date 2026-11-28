@@ -80,3 +80,20 @@ struct RoomLight: View {
         .accessibilityHidden(true)
     }
 }
+
+extension RoomPalette {
+    /// The Now Playing room's light: the corners ordered brightest first, each lifted to a lamp's
+    /// brightness with its hue kept (UltraBlur corners are dark, and a near-black corner would
+    /// make the spectrum vanish). The brightest lights the top bars and the bloom; the next the
+    /// bottom bars. Nil for the plain dark room.
+    var lamps: (first: Color, second: Color)? {
+        guard self != .dark else { return nil }
+        let corners = [topLeft, topRight, bottomLeft, bottomRight].map { NSColor($0).usingColorSpace(.sRGB) ?? .gray }
+        func brightness(_ c: NSColor) -> CGFloat { c.brightnessComponent }
+        let ranked = corners.sorted { brightness($0) > brightness($1) }
+        func lift(_ c: NSColor) -> Color {
+            Color(hue: c.hueComponent, saturation: min(0.75, c.saturationComponent), brightness: max(0.82, c.brightnessComponent))
+        }
+        return (lift(ranked[0]), lift(ranked[1]))
+    }
+}

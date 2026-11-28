@@ -42,6 +42,7 @@ struct MezzanineApp: App {
     @State private var musicSound: MusicSoundSettings
     @State private var mediaFocus = MediaFocus()
     @State private var musicActions = MusicActions()
+    @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
     init() {
         #if DEBUG
@@ -151,6 +152,18 @@ struct MezzanineApp: App {
                 .environment(musicSound)
                 .environment(commands)
         }
+
+        // The menu-bar mini player: while music is queued and Settings ▸ Music allows it.
+        MenuBarExtra(isInserted: Binding(get: { showsMusicMenuBar && music.isActive }, set: { _ in })) {
+            MusicMenuBar()
+                .environment(session)
+                .environment(music)
+                .environment(musicActions)
+        } label: {
+            Image(systemName: music.isPlaying ? "waveform" : "music.note")
+                .accessibilityLabel("Mezzanine Now Playing")
+        }
+        .menuBarExtraStyle(.window)
 
         Window("Keyboard Shortcuts", id: "shortcuts") {
             ShortcutsWindow()

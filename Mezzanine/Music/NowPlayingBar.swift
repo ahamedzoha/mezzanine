@@ -5,8 +5,7 @@ import MezzaninePlayback
 
 /// The docked Now Playing bar: a 16 pt Liquid Glass panel at the bottom of the detail column, on
 /// every page (it hangs outside the navigation stack) and absent while nothing is queued or a
-/// video is on screen. The art and title open the playing album (the Now Playing room itself is
-/// Music M3, and will slide up from here).
+/// video is on screen. The art and title open the Now Playing room, which slides up from here.
 ///
 /// Wide (1000 pt and more): art and name, transport with both times, the Up Next count, AirPlay and
 /// volume. Narrower, the extras go first: the volume (under 1000), then AirPlay and the count
@@ -69,7 +68,7 @@ struct NowPlayingBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Show the album (\(key(.nowPlaying)))")
+        .help("Now Playing (\(key(.nowPlaying)))")
         .accessibilityLabel(([MusicFormat.songTitle(track.title)] + facts(track)).joined(separator: ", "))
         .accessibilityHint("Opens")
     }

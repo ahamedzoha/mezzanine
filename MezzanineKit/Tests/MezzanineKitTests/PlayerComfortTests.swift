@@ -30,6 +30,16 @@ struct SleepTimerTests {
         #expect(timer.phase(now: start, remaining: 0) == .fading(seconds: 0, level: 0))
     }
 
+    @Test func endOfQueueStopsAfterTheLastSong() {
+        var timer = SleepTimer()
+        timer.set(.endOfQueue)
+        #expect(timer.stopsAtEnd)
+        #expect(timer.phase(remaining: 600) == .waiting)
+        #expect(timer.phase(remaining: 10) == .fading(seconds: 10, level: 0.5))
+        #expect(timer.phase(remaining: 0) == .fading(seconds: 0, level: 0))
+        #expect(timer.phase(remaining: nil) == .waiting)
+    }
+
     @Test func keepWatching() {
         var timer = SleepTimer()
         timer.set(.minutes(15), now: start)

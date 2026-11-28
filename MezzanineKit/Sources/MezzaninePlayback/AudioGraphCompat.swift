@@ -27,3 +27,11 @@ extension AVAudioPlayerNode {
         }
     }
 }
+
+extension AVAudioNode {
+    /// The throwing replacement is refined for Swift in the macOS 27 SDK; the macOS 26 call is
+    /// fine until the deployment target moves to 27.
+    func installAudioTap(bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, block: @escaping AVAudioNodeTapBlock) {
+        installTap(onBus: bus, bufferSize: bufferSize, format: nil, block: block)
+    }
+}

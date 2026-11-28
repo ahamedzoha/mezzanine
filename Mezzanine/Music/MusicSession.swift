@@ -26,11 +26,24 @@ final class MusicSession {
     private(set) var currentArtwork: NSImage?
     private(set) var error: String?
 
+    // MARK: Room and sleep (Music M3)
+
+    /// The Now Playing room covers the window.
+    var isRoomShown = false
+    /// What the room's side column shows instead of the song and its next two.
+    var roomPanel: RoomPanel?
+    /// Music's own sleep timer (the film player keeps its own).
+    private(set) var sleep = SleepTimer()
+    /// The sleep timer's fade, 1 to 0, applied on top of the volume.
+    @ObservationIgnored private var sleepLevel: Float = 1
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+    @ObservationIgnored private var spectrumHandler: (@MainActor ([Float]) -> Void)?
+
     var volume: Float = 1 {
         didSet {
             let clamped = min(1, max(0, volume))
             if volume != clamped { volume = clamped; return }
-            engine?.volume = clamped
+            engine?.volume = clamped * sleepLevel
             reportSong()
         }
     }
@@ -156,6 +169,44 @@ final class MusicSession {
         }
         prefetchUpcoming()
         Task { await prepareNextTrack() }
+    }
+
+    // MARK: Up Next editing (the room)
+
+    func removeFromUpNext(_ id: UUID) {
+        editQueue { $0.remove(id: id) }
+    }
+
+    /// A drag in Up Next: `destination` counts places before the move, as SwiftUI gives it.
+    func moveUpNext(_ id: UUID, to destination: Int, manual: Bool) {
+        editQueue { queue in
+            let list = manual ? queue.playingNext : queue.remaining
+            guard let source = list.firstIndex(where: { $0.id == id }) else { return }
+            let target = destination > source ? destination - 1 : destination
+            if manual { queue.movePlayingNext(from: source, to: target) } else { queue.moveRemaining(from: source, to: target) }
+        }
+    }
+
+    /// Clears what was queued by hand and the rest of the album or playlist; the song plays on.
+    func clearUpNext() {
+        editQueue { queue in
+            for track in queue.upNext { queue.remove(id: track.id) }
+        }
+    }
+
+    /// Plays an Up Next entry now; what it skipped over goes to History.
+    func playFromUpNext(_ id: UUID) {
+        engine?.settle()
+        guard let target = queue.skip(to: id) else { return }
+        saveQueue()
+        mediaFocus?.musicWillStart()
+        startTrack(target)
+    }
+
+    /// Plays a song from History again, now.
+    func playAgain(_ track: QueuedTrack) {
+        enqueueNext(track)
+        next()
     }
 
     func next() {
@@ -302,6 +353,80 @@ final class MusicSession {
         activeRoute == .engine && (status == .playing || status == .loading) && duration - position > 30
     }
 
+    // MARK: Spectrum and sleep timer
+
+    /// Band levels for the room while it shows them; nil stops the tap.
+    func setSpectrumHandler(_ handler: (@MainActor ([Float]) -> Void)?) {
+        spectrumHandler = handler
+        engine?.setSpectrumHandler(handler)
+    }
+
+    /// What is left of the queue in real time: this song, then everything up next. Nil with
+    /// repeat on (it never ends) or nothing playing.
+    var queueTimeLeft: TimeInterval? {
+        guard queue.current != nil, queue.repeatMode == .off else { return nil }
+        return max(0, duration - position) + queue.upNext.reduce(0) { $0 + $1.duration }
+    }
+
+    /// The time left on the sleep timer in words: "23 min", "End of Song", or nil when off.
+    var sleepLabel: String? {
+        switch sleep.choice {
+        case .off: nil
+        case .endOfTitle: "End of Song"
+        case .endOfQueue: "End of Queue"
+        case .minutes: sleep.left(remaining: nil).map { "\(max(1, Int(($0 / 60).rounded(.up)))) min" }
+        }
+    }
+
+    func setSleep(_ choice: SleepTimer.Choice) {
+        sleep.set(choice)
+        sleepTask?.cancel()
+        setSleepLevel(1)
+        guard choice != .off else { return }
+        AccessibilityNotification.Announcement("Sleep timer: \(MusicSleepWords.label(choice))").post()
+        sleepTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !Task.isCancelled else { return }
+                self.sleepTick()
+            }
+        }
+    }
+
+    private func sleepTick() {
+        let remaining: TimeInterval? = switch sleep.choice {
+        case .endOfTitle: queue.current == nil ? nil : max(0, duration - position)
+        case .endOfQueue: queueTimeLeft
+        default: nil
+        }
+        // A paused song isn't running down: the timed stop still is, the others wait.
+        guard status == .playing || sleep.choice.isTimed else { return }
+        switch sleep.phase(remaining: remaining) {
+        case .idle, .waiting:
+            setSleepLevel(1)
+        case .fading(let seconds, let level):
+            setSleepLevel(Float(level))
+            if seconds == 0 || (remaining ?? 1) <= 0.3 { sleepEnded() }
+        case .due:
+            sleepEnded()
+        }
+    }
+
+    /// The timer ran out: pause (never quit), put the volume back, and forget the timer.
+    private func sleepEnded() {
+        pause()
+        sleepTask?.cancel()
+        sleep.set(.off)
+        setSleepLevel(1)
+        log("SLEEP ended")
+    }
+
+    private func setSleepLevel(_ level: Float) {
+        guard level != sleepLevel else { return }
+        sleepLevel = level
+        engine?.volume = volume * level
+    }
+
     // MARK: MediaFocus hooks
 
     func pauseForVideo() {
@@ -358,8 +483,9 @@ final class MusicSession {
     private func ensureEngine() -> MusicEngine? {
         if let engine { return engine }
         guard let created = try? MusicEngine(mode: .live) else { return nil }
-        created.volume = volume
+        created.volume = volume * sleepLevel
         created.isMuted = isMuted
+        if let spectrumHandler { created.setSpectrumHandler(spectrumHandler) }
         created.onEvent = { [weak self] event in
             self?.handleEngineEvent(event)
         }

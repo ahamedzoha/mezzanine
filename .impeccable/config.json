@@ -13,6 +13,12 @@
         ],
         "createdAt": "2026-11-28T11:19:45.576Z",
         "reason": "Agent: DESIGN.md Bias Light — the room light is a documented art-derived UltraBlur wash; music-m1 decision sketches draw it on purpose"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sf pro text",
+        "createdAt": "2026-11-28T21:57:34.156Z",
+        "reason": "SF Pro Text is the text optical size of SF Pro, the documented family (Claude: DESIGN.md typography)"
       }
     ]
   }

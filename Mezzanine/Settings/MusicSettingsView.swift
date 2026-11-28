@@ -7,6 +7,8 @@ struct MusicSettingsView: View {
     @Environment(MusicSoundSettings.self) private var sound
     @Environment(MusicSession.self) private var music
     @AppStorage("revealMusicEqualizer") private var revealEqualizer = false
+    @AppStorage(LyricsService.lookupsKey) private var lyricsLookups = true
+    @AppStorage(MusicMenuBar.settingKey) private var showsMenuBar = true
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -14,6 +16,8 @@ struct MusicSettingsView: View {
                 playbackSection
                 outputSection
                 equalizerSection.id("equalizer")
+                lyricsSection
+                menuBarSection
             }
             .formStyle(.grouped)
             .tint(Color(nsColor: .systemGray))
@@ -56,6 +60,33 @@ struct MusicSettingsView: View {
             Text(sound.streamingPathActive
                  ? "Albums played in order stay gapless. Crossfade doesn’t apply to this song: it plays on the streaming path."
                  : "Albums played in order stay gapless.")
+        }
+    }
+
+    // MARK: Lyrics and menu bar
+
+    private var lyricsSection: some View {
+        Section {
+            Toggle(isOn: $lyricsLookups) {
+                Text("Look up lyrics online")
+                Text("Sends the song’s title, artist, album and length to lrclib.net. Lyrics the server has are always used first.")
+            }
+            .onChange(of: lyricsLookups) { _, on in
+                if !on { Task { await LyricsService.finder.clear() } }
+            }
+        } header: {
+            Text("Lyrics")
+        }
+    }
+
+    private var menuBarSection: some View {
+        Section {
+            Toggle(isOn: $showsMenuBar) {
+                Text("Show in menu bar")
+                Text("A small player in the menu bar while music is queued.")
+            }
+        } header: {
+            Text("Menu Bar")
         }
     }
 

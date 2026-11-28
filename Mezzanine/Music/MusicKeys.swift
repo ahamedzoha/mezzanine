@@ -15,7 +15,7 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
     // Controls ▸ Equalizer and Crossfade.
     case toggleEqualizer, compareEqualizer, equalizerSettings, toggleCrossfade
     // The Item menu on Music pages, and Now Playing.
-    case nowPlaying, playNext, playLater, shufflePlay, goToArtist, goToAlbum
+    case nowPlaying, lyrics, upNext, playNext, playLater, shufflePlay, goToArtist, goToAlbum
 
     var id: String { rawValue }
 
@@ -41,6 +41,8 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .equalizerSettings: "Equalizer Settings…"
         case .toggleCrossfade: "Crossfade"
         case .nowPlaying: "Now Playing"
+        case .lyrics: "Lyrics"
+        case .upNext: "Up Next"
         case .playNext: "Play Next"
         case .playLater: "Play Later"
         case .shufflePlay: "Play Shuffled"
@@ -58,7 +60,7 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var group: Group {
         switch self {
-        case .playPause, .nextTrack, .previousTrack, .skipBack, .skipForward, .volumeUp, .volumeDown, .shuffle, .repeatMode, .nowPlaying: .playback
+        case .playPause, .nextTrack, .previousTrack, .skipBack, .skipForward, .volumeUp, .volumeDown, .shuffle, .repeatMode, .nowPlaying, .lyrics, .upNext: .playback
         case .rate5, .rate4, .rate3, .rate2, .rate1, .rate0: .rating
         case .toggleEqualizer, .compareEqualizer, .equalizerSettings, .toggleCrossfade: .sound
         case .playNext, .playLater, .shufflePlay, .goToArtist, .goToAlbum: .item
@@ -89,6 +91,8 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .toggleCrossfade: [.char("x", option: true, command: true)]
         // Free of the fixed menu keys (⌘K ⌘F ⌘E ⌘N ⇧⌘R ⇧⌘D ⇧⌘S ⌥⌘A/B/L/P and the ⌃⌘ Go keys).
         case .nowPlaying: [.char("l", command: true)]
+        case .lyrics: [.char("y", option: true, command: true)]
+        case .upNext: [.char("u", option: true, command: true)]
         case .playNext: [.char("N", command: true)]
         case .playLater: [.char("L", command: true)]
         case .shufflePlay: [.char("S", option: true, command: true)]

@@ -7,6 +7,8 @@ public struct SleepTimer: Sendable, Equatable {
         case off
         /// The end of this episode or film; nothing plays after it.
         case endOfTitle
+        /// Music: the end of what is queued; nothing similar is added after it.
+        case endOfQueue
         case minutes(Int)
     }
 
@@ -47,11 +49,12 @@ public struct SleepTimer: Sendable, Equatable {
     }
 
     /// Seconds until it stops; nil when off, or at the end of a title of unknown length.
-    /// `remaining` is what's left of the title in real time (its length over the speed).
+    /// `remaining` is what's left of the title in real time (its length over the speed), or for
+    /// `.endOfQueue` what's left of the whole queue.
     public func left(now: Date = Date(), remaining: TimeInterval?) -> TimeInterval? {
         switch choice {
         case .off: nil
-        case .endOfTitle: remaining.map { max(0, $0) }
+        case .endOfTitle, .endOfQueue: remaining.map { max(0, $0) }
         case .minutes: deadline.map { max(0, $0.timeIntervalSince(now)) }
         }
     }
@@ -60,11 +63,11 @@ public struct SleepTimer: Sendable, Equatable {
         guard choice != .off else { return .idle }
         guard let left = left(now: now, remaining: remaining) else { return .waiting }
         // The end of a title is the player's to report; here it only fades towards it.
-        if left <= 0 { return choice == .endOfTitle ? .fading(seconds: 0, level: 0) : .due }
+        if left <= 0 { return stopsAtEnd ? .fading(seconds: 0, level: 0) : .due }
         guard left <= Self.fade else { return .waiting }
         return .fading(seconds: Int(left.rounded(.up)), level: left / Self.fade)
     }
 
     /// Nothing follows the title on screen.
-    public var stopsAtEnd: Bool { choice == .endOfTitle }
+    public var stopsAtEnd: Bool { choice == .endOfTitle || choice == .endOfQueue }
 }
