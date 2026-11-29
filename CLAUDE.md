@@ -120,6 +120,15 @@ only on a track the owner picked. `-MusicCrossfade <s>` and `-MusicEQ <preset>` 
 `MEZZANINE_LIVE_AUDIO=1` opts into the live device tests (muted). Engine logs use the `MUSIC`, `GAP`,
 `XFADE` and `RATE` tags. Never switch on Match source sample rate in a test run: it changes the Mac's real output.
 
+Services (M6): kit `MezzanineKit/Services/` (`ServiceHTTP`, `ListenBrainzClient`, `LastFMClient`, `ScrobbleQueue`,
+`ListenTracker`, LRCLIB), app `Mezzanine/Services/` (`ServiceRegistry`, `ScrobbleCenter`), Settings ▸ Services. Configs per
+Plex profile in defaults (`services.v1`), secrets in the Keychain (`<bundleID>.services`). Under `-MezzanineNoActivity YES`
+scrobblers print `ACTION scrobble <kind> nowPlaying|listen <ratingKey>` and send and queue nothing; `-ServicesDryRun YES`
+logs instead of sending; `-ScrobbleTrace YES` prints `SCROBBLE` decisions. Captures: `-ServicesSeed YES` (a ListenBrainz on
+`listens.invalid` and an unsigned Last.fm, Debug container only; remove `services.v1` and the Keychain items afterwards),
+`-ServicesSheet listenBrainz|lastFM`. Submissions are public history: never send a real listen without a throwaway account
+or the owner's go-ahead.
+
 Radio (M4): `-RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo`
 starts a station muted, `-RadioSkips <n>` presses Next every 2 s, with `-MusicAutoClose`; prints `RADIO start|refill|echo`
 and `RADIOAUTO <step> now= next= artists=`. Radio page: `-SidebarSelect "slice:radio:6"`.

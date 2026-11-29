@@ -4,6 +4,7 @@ import MezzaninePlayback
 
 /// Reports music playback timelines (`type=track`) and ratings to Plex,
 /// respecting `-MezzanineNoActivity YES` (prints `ACTION …` and sends nothing).
+/// Also counts how long the song was really heard, for the scrobblers (`ScrobbleCenter`).
 @MainActor
 final class MusicActivityReporter {
     private let client: PlexServerClient
@@ -11,13 +12,28 @@ final class MusicActivityReporter {
     private let sessionID = UUID().uuidString.lowercased()
     private var heartbeat: Task<Void, Never>?
     private var lastState: PlexServerClient.TimelineState?
+    private let startedAt = Date()
+    private var tracker: ListenTracker
+    private var lastSampleWasPlaying = false
+    private weak var scrobbles: ScrobbleCenter?
 
-    init(client: PlexServerClient, track: QueuedTrack) {
+    init(client: PlexServerClient, track: QueuedTrack, scrobbles: ScrobbleCenter?) {
         self.client = client
         self.track = track
+        self.scrobbles = scrobbles
+        tracker = ListenTracker(duration: track.duration)
+    }
+
+    /// The play position, from the session's 250 ms timer.
+    func sample(position: TimeInterval, isPlaying: Bool) {
+        tracker.sample(position: position, isPlaying: isPlaying)
+        lastSampleWasPlaying = isPlaying
     }
 
     func start(time: TimeInterval, isPlaying: Bool) {
+        tracker.sample(position: time, isPlaying: isPlaying)
+        lastSampleWasPlaying = isPlaying
+        scrobbles?.nowPlaying(track)
         if ActivityReporter.isDisabled {
             print("ACTION music timeline \(track.ratingKey) start state=\(isPlaying ? "playing" : "paused") time=\(Int(time))/\(Int(track.duration))")
             return
@@ -59,6 +75,9 @@ final class MusicActivityReporter {
     func stop(at time: TimeInterval) async {
         heartbeat?.cancel()
         heartbeat = nil
+        tracker.sample(position: time, isPlaying: lastSampleWasPlaying)
+        // Written to the queue before anything else, so a listen survives quitting.
+        await scrobbles?.finished(track, startedAt: startedAt, tracker: tracker)
         if ActivityReporter.isDisabled {
             print("ACTION music timeline \(track.ratingKey) stopped time=\(Int(time))/\(Int(track.duration))")
             return

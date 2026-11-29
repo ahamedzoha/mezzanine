@@ -43,6 +43,7 @@ struct MezzanineApp: App {
     @State private var mediaFocus = MediaFocus()
     @State private var musicActions = MusicActions()
     @State private var musicRadio = MusicRadio()
+    @State private var services = ServiceRegistry()
     @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
     init() {
@@ -86,6 +87,7 @@ struct MezzanineApp: App {
                 .environment(mediaFocus)
                 .environment(musicActions)
                 .environment(musicRadio)
+                .environment(services)
                 .task {
                     musicActions.configure(session: session, library: library, music: music, commands: commands)
                     musicRadio.configure(session: session, library: library, music: music, commands: commands)
@@ -96,6 +98,8 @@ struct MezzanineApp: App {
                     mediaFocus.music = music
                     mediaFocus.sound = musicSound
                     music.configure(session: session, mediaFocus: mediaFocus, sound: musicSound)
+                    music.scrobbles = services.scrobbles
+                    services.start(session: session)
                     diagnostics.start(session: session, library: library, playback: playback, sound: sound)
                     #if DEBUG
                     // -DiagnosticsReport YES writes the report into the container after 15 s (tests).
@@ -158,6 +162,7 @@ struct MezzanineApp: App {
                 .environment(music)
                 .environment(musicSound)
                 .environment(commands)
+                .environment(services)
         }
 
         // The menu-bar mini player: while music is queued and Settings ▸ Music allows it.

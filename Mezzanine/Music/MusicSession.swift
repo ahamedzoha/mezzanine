@@ -88,6 +88,8 @@ final class MusicSession {
     /// Asked after every queue change whether radio should add songs (`MusicRadio`).
     @ObservationIgnored var refillHandler: (() -> Void)?
     @ObservationIgnored private var sound: MusicSoundSettings?
+    /// The profile's scrobblers (Settings ▸ Services); nil or empty sends nothing.
+    @ObservationIgnored var scrobbles: ScrobbleCenter?
 
     init() {}
 
@@ -622,7 +624,7 @@ final class MusicSession {
 
     private func startReporter(for track: QueuedTrack) {
         guard let client = session?.client else { return }
-        let rep = MusicActivityReporter(client: client, track: track)
+        let rep = MusicActivityReporter(client: client, track: track, scrobbles: scrobbles)
         rep.currentPositionProvider = { [weak self] in
             guard let self else { return (0, .idle) }
             return (self.position, self.status)
@@ -862,6 +864,7 @@ final class MusicSession {
                 guard !self.isStarting else { continue }
                 self.position = engine.position
                 if self.status != engine.status { self.status = engine.status }
+                self.reporter?.sample(position: self.position, isPlaying: self.status == .playing)
                 self.reportSong()
                 self.publishNowPlaying()
                 if self.downloadsHeld, !self.isStreamingFromServer, self.status == .playing { self.prefetchUpcoming() }

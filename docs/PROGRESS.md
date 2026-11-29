@@ -12,7 +12,8 @@ M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, ly
 player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **M4 (client-side
 radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). **M5 (organize) in 1.5.0**, with the owner's Space and
 seek-bar fixes (release run 46235843650, DMG on both repos, appcast has 1.5.0). Next: **M6**
-(services framework and ListenBrainz / Last.fm scrobbling). See "Handoff: next session" below.
+(services framework and ListenBrainz / Last.fm scrobbling), **shipped in 1.6.0**. Next: M7 (stats), or the
+owner's pick. See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -31,7 +32,31 @@ seek-bar fixes (release run 46235843650, DMG on both repos, appcast has 1.5.0). 
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### Next: M6, then waiting on the owner after 1.5.0 (M5)
+### M6 shipped in 1.6.0 (2026-11-29)
+
+Built (solo Opus, no agents; in-thread design call: Settings ▸ Services reuses the subtitle-source
+sheet pattern, grouped Form, status dot plus words, per-row switch):
+- Kit `Services/`: `ServiceKind`, `ServiceConfig`/`ServiceHealth`, `ServiceHTTP` (5 s, no redirects,
+  401/403 → refused, HTML/redirect → "sign-in page answered", `Retry-After`, redaction),
+  `Capabilities` (`ScrobbleProvider`, `LyricsProvider`; LRCLIB moved here), `ListenTracker` (real
+  listened time, seeks and pauses don't count), `ScrobbleQueue` (file per service, batches, 14-day
+  drop, refused listens dropped one by one), `ListenBrainzClient` (token header; custom address for
+  Maloja/Koito), `LastFMClient` (own API account, signed POSTs, desktop sign-in, batches of 50).
+  `ServicesTests` (16, invented data).
+- App: `ServiceRegistry` (per Plex profile, Keychain `<bundleID>.services`, checks at launch, wake,
+  10 min), `ScrobbleCenter` (now playing at start; listen queued before quit, sent after),
+  `MusicActivityReporter` samples the 250 ms position timer; Settings ▸ Services tab.
+- Checked: kit tests pass; Debug build clean; captures of the tab (empty, seeded), both sheets;
+  dry run of track 10025 under `-MezzanineNoActivity`: `ACTION scrobble listenBrainz nowPlaying`,
+  then `listen … listened=41` at the close (62 s song). Seed removed from the Debug container.
+- Owner checked on the Debug build: ListenBrainz token (Check answered the user name) and a real
+  listen reached ListenBrainz. The owner's Plex account is connected to Last.fm (Plex scrobbles
+  server-side, so Mezzanine plays already reach Last.fm): the Last.fm sheet now says adding it
+  here counts songs twice. Not checked: Last.fm sign-in end to end, Maloja, VoiceOver on the sheets.
+- For the 1.6.0 CHANGELOG: Settings ▸ Services with ListenBrainz and Last.fm scrobbling; the New
+  Smart Mix sheet fix (below). Done (CHANGELOG ▸ 1.6.0).
+
+### Waiting on the owner after 1.5.0 (M5)
 
 - **For the next release's CHANGELOG:** "Fixed: the New Smart Mix sheet was cut off on the left"
   (its cover row was wider than the sheet; now 8 covers, clipped; owner checked it on the Debug build).

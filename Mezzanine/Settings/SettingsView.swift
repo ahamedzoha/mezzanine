@@ -2,8 +2,8 @@ import SwiftUI
 import MezzanineKit
 
 /// Settings (⌘,): Account, Playback (binge rules), Sound (per-device setups), Music (when the
-/// server has a music library), Subtitles (Find Subtitles' languages and sources), Shortcuts
-/// (every player key, rebindable), Library, Updates.
+/// server has a music library), Subtitles (Find Subtitles' languages and sources), Services
+/// (optional extras such as scrobblers), Shortcuts (every player key, rebindable), Library, Updates.
 struct SettingsView: View {
     @Environment(SpotlightIndex.self) private var spotlight
     @Environment(SessionStore.self) private var session
@@ -204,6 +204,9 @@ struct SettingsView: View {
             }
             Tab("Subtitles", systemImage: "captions.bubble", value: "subtitles") {
                 SubtitleSettingsView()
+            }
+            Tab("Services", systemImage: "server.rack", value: "services") {
+                ServicesSettingsView()
             }
             Tab("Shortcuts", systemImage: "keyboard", value: "shortcuts") {
                 ShortcutSettings()
