@@ -32,7 +32,7 @@ owner's pick. See "Handoff: next session" below.
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### M6 shipped in 1.6.0 (2026-11-29)
+### M6 shipped in 1.6.0 (2026-11-29; release run 46239940708, DMG on both repos, appcast has 1.6.0)
 
 Built (solo Opus, no agents; in-thread design call: Settings ▸ Services reuses the subtitle-source
 sheet pattern, grouped Form, status dot plus words, per-row switch):
