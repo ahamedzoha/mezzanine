@@ -74,6 +74,19 @@ public enum SmartCondition: Codable, Hashable, Sendable {
     case minChannels(Int)
     case collection(String)
     case person(String)
+    // Music (Smart Mixes).
+    case mood(String)
+    case style(String)
+    case albumType(String)
+    case label(String)
+    /// The song's or album's artist, as named on the server.
+    case artist(String)
+    case quality(AudioQuality.Tier)
+    case plays(MusicPlays)
+    /// The owner's own stars, 1 to 5.
+    case minStars(Int)
+    case playedWithin(days: Int)
+    case notPlayedFor(days: Int)
 
     public enum WatchState: String, Codable, Hashable, Sendable, CaseIterable {
         case unwatched, inProgress, watched
@@ -89,7 +102,14 @@ public enum SmartCondition: Codable, Hashable, Sendable {
     /// The field this condition belongs to (rule rows pick a field, then a value).
     public enum Field: String, CaseIterable, Sendable, Identifiable {
         case genre, decade, years, watch, added, rating, resolution, hdr, channels, collection, person
+        case mood, style, albumType, label, artist, quality, plays, stars, playedWithin, notPlayedFor
         public var id: String { rawValue }
+
+        /// The fields a film or show shelf offers.
+        public static let video: [Field] = [.genre, .decade, .years, .watch, .added, .rating, .resolution, .hdr, .channels, .collection, .person]
+        /// The fields a Smart Mix offers.
+        public static let music: [Field] = [.genre, .mood, .style, .artist, .albumType, .label, .decade, .years, .added,
+                                            .quality, .plays, .stars, .playedWithin, .notPlayedFor]
         public var label: String {
             switch self {
             case .genre: "Genre"
@@ -103,6 +123,16 @@ public enum SmartCondition: Codable, Hashable, Sendable {
             case .channels: "Audio"
             case .collection: "Collection"
             case .person: "Cast or crew"
+            case .mood: "Mood"
+            case .style: "Style"
+            case .albumType: "Album type"
+            case .label: "Label"
+            case .artist: "Artist"
+            case .quality: "Quality"
+            case .plays: "Plays"
+            case .stars: "Your rating"
+            case .playedWithin: "Played"
+            case .notPlayedFor: "Not played"
             }
         }
         /// A sensible first value when a row switches to this field.
@@ -119,6 +149,16 @@ public enum SmartCondition: Codable, Hashable, Sendable {
             case .channels: .minChannels(6)
             case .collection: .collection("")
             case .person: .person("")
+            case .mood: .mood("")
+            case .style: .style("")
+            case .albumType: .albumType("album")
+            case .label: .label("")
+            case .artist: .artist("")
+            case .quality: .quality(.lossless)
+            case .plays: .plays(.never)
+            case .stars: .minStars(4)
+            case .playedWithin: .playedWithin(days: 30)
+            case .notPlayedFor: .notPlayedFor(days: 180)
             }
         }
     }
@@ -136,6 +176,16 @@ public enum SmartCondition: Codable, Hashable, Sendable {
         case .minChannels: .channels
         case .collection: .collection
         case .person: .person
+        case .mood: .mood
+        case .style: .style
+        case .albumType: .albumType
+        case .label: .label
+        case .artist: .artist
+        case .quality: .quality
+        case .plays: .plays
+        case .minStars: .stars
+        case .playedWithin: .playedWithin
+        case .notPlayedFor: .notPlayedFor
         }
     }
 
@@ -153,14 +203,29 @@ public enum SmartCondition: Codable, Hashable, Sendable {
         case .minChannels(let c): c >= 8 ? "7.1" : (c >= 6 ? "5.1 or more" : "\(c) channels or more")
         case .collection(let c): c.isEmpty ? "Collection" : c
         case .person(let p): p.isEmpty ? "Person" : p
+        case .mood(let m): m.isEmpty ? "Mood" : m
+        case .style(let v): v.isEmpty ? "Style" : v
+        case .albumType(let t): AlbumType(rawValue: t)?.sectionTitle ?? t
+        case .label(let l): l.isEmpty ? "Label" : l
+        case .artist(let a): a.isEmpty ? "Artist" : a
+        case .quality(let q): q.label
+        case .plays(let p): p.label
+        case .minStars(let n): n >= 5 ? "5 stars" : "\(n) stars or more"
+        case .playedWithin(let d): "Played in the last \(Self.span(d))"
+        case .notPlayedFor(let d): "Not played in \(d == 365 ? "a year" : d == 7 ? "a week" : Self.span(d))"
         }
+    }
+
+    static func span(_ days: Int) -> String {
+        if days % 365 == 0 { return days == 365 ? "year" : "\(days / 365) years" }
+        return days == 7 ? "week" : "\(days) days"
     }
 
     /// A condition with no value yet (an empty person or collection) matches everything.
     public var isComplete: Bool {
         switch self {
         case .collection(let c): !c.trimmingCharacters(in: .whitespaces).isEmpty
-        case .person(let p): !p.trimmingCharacters(in: .whitespaces).isEmpty
+        case .person(let p), .mood(let p), .style(let p), .label(let p), .artist(let p): !p.trimmingCharacters(in: .whitespaces).isEmpty
         default: true
         }
     }

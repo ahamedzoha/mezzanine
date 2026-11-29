@@ -47,6 +47,42 @@ extension LibraryIndex {
         }
     }
 
+    /// A condition on the row itself or, for a song, on its album (two `?` for the same value).
+    static func ownOrAlbum(_ test: String) -> String {
+        "(item.\(test) OR (item.kind = 'track' AND EXISTS (SELECT 1 FROM item al WHERE al.ratingKey = item.parentRatingKey AND al.\(test))))"
+    }
+
+    /// Tag names (moods, styles, genres…) of some kinds across sections, most common first.
+    public func tagNames(column: String, sections: [String], kinds: [String]) throws -> [String] {
+        precondition(["genres", "moods", "styles", "countries"].contains(column))
+        return try pool.read { db in
+            var sql = "SELECT \(column) FROM item WHERE kind IN (\(kinds.map { _ in "?" }.joined(separator: ",")))"
+            var args: [any DatabaseValueConvertible] = kinds
+            if !sections.isEmpty {
+                sql += " AND section IN (\(sections.map { _ in "?" }.joined(separator: ",")))"
+                args += sections
+            }
+            let rows = try String.fetchAll(db, sql: sql, arguments: StatementArguments(args))
+            var counts: [String: Int] = [:]
+            for row in rows { for g in row.split(separator: "|") where !g.isEmpty { counts[String(g), default: 0] += 1 } }
+            return counts.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map(\.key)
+        }
+    }
+
+    /// Record labels across sections, most common first.
+    public func labelNames(sections: [String]) throws -> [String] {
+        try pool.read { db in
+            var sql = "SELECT studio, COUNT(*) n FROM item WHERE kind = 'album' AND COALESCE(studio, '') != ''"
+            var args: [any DatabaseValueConvertible] = []
+            if !sections.isEmpty {
+                sql += " AND section IN (\(sections.map { _ in "?" }.joined(separator: ",")))"
+                args += sections
+            }
+            sql += " GROUP BY studio ORDER BY n DESC, studio"
+            return try String.fetchAll(db, sql: sql, arguments: StatementArguments(args))
+        }
+    }
+
     static func clauses(_ rule: SmartRule, now: Date = Date()) -> (String, [any DatabaseValueConvertible]) {
         var clauses: [String] = []
         var args: [any DatabaseValueConvertible] = []
@@ -87,6 +123,29 @@ extension LibraryIndex {
                 clauses.append("item.collections LIKE ?"); args.append("%|\(c)|%")
             case .person(let p):
                 clauses.append("item.people LIKE ?"); args.append("%|\(p.trimmingCharacters(in: .whitespaces))|%")
+            case .mood(let m):
+                // A song carries its own moods when the server has them, else its album's.
+                clauses.append(Self.ownOrAlbum("moods LIKE ?")); args += Array(repeating: "%|\(m)|%", count: 2)
+            case .style(let v):
+                clauses.append(Self.ownOrAlbum("styles LIKE ?")); args += Array(repeating: "%|\(v)|%", count: 2)
+            case .albumType(let t):
+                clauses.append(Self.ownOrAlbum("albumType = ?")); args += [t, t]
+            case .label(let l):
+                clauses.append("item.studio = ?"); args.append(l)
+            case .artist(let a):
+                let name = a.trimmingCharacters(in: .whitespaces)
+                clauses.append("(item.grandparentTitle = ? COLLATE NOCASE OR item.parentTitle = ? COLLATE NOCASE OR item.originalTitle = ? COLLATE NOCASE)")
+                args += [name, name, name]
+            case .quality(let q):
+                clauses.append(MusicFacetSQL.quality(q))
+            case .plays(let p):
+                clauses.append(MusicFacetSQL.plays(p))
+            case .minStars(let n):
+                clauses.append("COALESCE(item.userRating, 0) >= ?"); args.append(Double(n) * 2)
+            case .playedWithin(let days):
+                clauses.append("COALESCE(item.lastViewedAt, 0) >= ?"); args.append(now.timeIntervalSince1970 - Double(days) * 86_400)
+            case .notPlayedFor(let days):
+                clauses.append("COALESCE(item.lastViewedAt, 0) < ?"); args.append(now.timeIntervalSince1970 - Double(days) * 86_400)
             }
         }
         return (clauses.joined(separator: " AND "), args)

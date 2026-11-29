@@ -67,6 +67,20 @@ struct MusicGridPage: View {
         GeometryReader { geo in
             ScrollViewReader { proxy in
                 ScrollView {
+                    if slice == .playlists {
+                        SmartMixShelf(section: section)
+                            .padding(.horizontal, Theme.Space.gutter)
+                            .padding(.top, Theme.Space.l)
+                        if !items.isEmpty {
+                            Text("Playlists")
+                                .font(Theme.Typeface.shelfTitle)
+                                .foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Theme.Space.gutter)
+                                .padding(.top, Theme.Space.l)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                    }
                     if filters.isActive {
                         MusicFilterChips(filters: $filters)
                             .padding(.horizontal, Theme.Space.gutter)
@@ -155,6 +169,10 @@ struct MusicGridPage: View {
                 RoomMessage(title: "Couldn’t read \(section.title)", detail: message, retry: { Task { await library.syncAll() } })
             } else if loaded, filters.isActive {
                 RoomMessage(title: "Nothing matches these filters", detail: "Remove a filter above to see more.")
+            } else if loaded, slice == .playlists {
+                // The Smart Mixes row stays; the playlists' own empty line sits under it.
+                RoomMessage(title: "No Music Playlists", detail: "Playlists you make in Plex appear here.")
+                    .padding(.top, 150)
             } else if loaded {
                 RoomMessage(title: slice == .playlists ? "No Music Playlists" : "No Music Yet",
                             detail: slice == .playlists ? "Playlists you make in Plex appear here." : "Add music to this library in Plex and it appears here.")

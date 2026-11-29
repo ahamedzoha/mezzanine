@@ -249,6 +249,8 @@ final class MusicActions {
     @ObservationIgnored weak var radio: MusicRadio?
     /// Playlist edits (Add to Playlist, the playlist page).
     let playlists = PlaylistEditor()
+    /// Smart Mixes (local, rule-made song lists).
+    let mixes = SmartMixStore()
 
     func configure(session: SessionStore, library: LibraryStore, music: MusicSession, commands: AppCommandCenter) {
         playlists.configure(session: session)

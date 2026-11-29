@@ -223,7 +223,7 @@ private struct LabLauncher: ViewModifier {
 #endif
 
 #if DEBUG
-/// `-MezzanineOpenWindow sheetPreview -SheetPreviewKind picker|rules`.
+/// `-MezzanineOpenWindow sheetPreview -SheetPreviewKind picker|rules|mix`.
 private struct SheetPreview: View {
     @Environment(AppCommandCenter.self) private var commands
     @Environment(SessionStore.self) private var session
@@ -244,6 +244,13 @@ private struct SheetPreview: View {
             }
         } else if kind == "opensubtitles" {
             OpenSubtitlesSheet()
+        } else if kind == "mix" {
+            if let music = commands.musicSections.first {
+                SmartShelfSheet(existing: ShelfSpec(title: "Deep Hi-Res", source: .smart(SmartRule(
+                    sections: [music.key], kinds: ["track"],
+                    conditions: [.quality(.hiRes), .notPlayedFor(days: 180), .mood("Energetic")], sort: .mostPlayed, limit: 100))),
+                                scope: music.key, sections: commands.musicSections, isMix: true) { _ in }
+            }
         } else if kind == "picker" {
             if session.client != nil && !commands.sections.isEmpty {
                 CollectionPicker(sections: commands.sections, existing: []) { _, _ in }
