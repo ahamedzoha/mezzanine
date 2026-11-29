@@ -19,6 +19,12 @@ struct SongsPage: View {
     @State private var loaded = false
     @State private var focused: String?
     @State private var keyboardMoved = false
+    #if DEBUG
+    @State private var filters = MusicFilters.launch
+    #else
+    @State private var filters = MusicFilters()
+    #endif
+    @State private var facets = MusicFacets()
     @AppStorage private var sortRaw: String
     @AppStorage private var reversed: Bool
 
@@ -37,7 +43,11 @@ struct SongsPage: View {
     private var descendingBinding: Binding<Bool> {
         Binding(get: { descending }, set: { reversed = $0 != sort.isNaturallyDescending })
     }
-    private var query: LibraryQuery { LibraryQuery(section: section.key, kinds: ["track"], sort: sort) }
+    private var query: LibraryQuery {
+        var q = LibraryQuery(section: section.key, kinds: ["track"], sort: sort)
+        filters.apply(to: &q)
+        return q
+    }
     private var focusedRow: LibraryStore.SongRow? { focused.flatMap { key in rows.first { $0.id == key } } }
 
     var body: some View {
@@ -45,6 +55,11 @@ struct SongsPage: View {
             let columns = SongColumns.table(width: geo.size.width - Theme.Space.gutter * 2)
             ScrollViewReader { proxy in
                 ScrollView {
+                    if filters.isActive {
+                        MusicFilterChips(filters: $filters)
+                            .padding(.horizontal, Theme.Space.gutter)
+                            .padding(.top, Theme.Space.m)
+                    }
                     LazyVStack(alignment: .leading, spacing: 0) {
                         SongHeader(columns: columns, sorting: SongSorting(current: sort, descending: descending, choose: chooseSort)).padding(.bottom, 4)
                         ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
@@ -74,8 +89,16 @@ struct SongsPage: View {
         .navigationTitle("Songs")
         .navigationSubtitle([section.title, loaded ? "\(rows.count.formatted()) \(rows.count == 1 ? "song" : "songs")" : nil]
             .compactMap { $0 }.joined(separator: " · "))
-        .toolbar { ToolbarItem { MusicSortMenu(sorts: MusicSlice.songs.sorts, selection: $sortRaw, descending: descendingBinding) } }
-        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)") { await load() }
+        .toolbar {
+            ToolbarItem { MusicFilterMenu(filters: $filters, facets: facets, kind: "track") }
+            ToolbarItem { MusicSortMenu(sorts: MusicSlice.songs.sorts, selection: $sortRaw, descending: descendingBinding) }
+        }
+        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)|\(filters)") { await load() }
+        .task(id: "\(section.key)|\(library.revision)") {
+            let answer = await library.musicFacets(section: section.key, kind: "track")
+            guard !Task.isCancelled else { return }
+            facets = answer
+        }
         .onChange(of: sortRaw, initial: true) { _, raw in
             commands.musicSorts = MusicSlice.songs.sorts
             commands.musicSort = raw
@@ -108,6 +131,8 @@ struct SongsPage: View {
                 RoomMessage(title: "Reading \(name)", detail: total > 0 ? "\(done.formatted()) of \(total.formatted())" : nil)
             } else if case .failed(let message) = library.syncState, library.count(section: section.key) == 0 {
                 RoomMessage(title: "Couldn’t read \(section.title)", detail: message, retry: { Task { await library.syncAll() } })
+            } else if loaded, filters.isActive {
+                RoomMessage(title: "Nothing matches these filters", detail: "Remove a filter above to see more.")
             } else if loaded {
                 RoomMessage(title: "No songs yet", detail: "Add music to this library in Plex and it appears here.")
             }

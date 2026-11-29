@@ -22,6 +22,12 @@ struct MusicGridPage: View {
     @State private var focusedKey: String?
     @State private var keyboardMoved = false
     @State private var columns = 1
+    #if DEBUG
+    @State private var filters = MusicFilters.launch
+    #else
+    @State private var filters = MusicFilters()
+    #endif
+    @State private var facets = MusicFacets()
     @AppStorage private var sortRaw: String
     @AppStorage private var reversed: Bool
 
@@ -44,7 +50,13 @@ struct MusicGridPage: View {
     private var descendingBinding: Binding<Bool> {
         Binding(get: { descending }, set: { reversed = $0 != sort.isNaturallyDescending })
     }
-    private var query: LibraryQuery { LibraryQuery(section: section.key, kinds: [slice.kind ?? "album"], sort: sort) }
+    private var kind: String { slice.kind ?? "album" }
+    private var query: LibraryQuery {
+        var q = LibraryQuery(section: section.key, kinds: [kind], sort: sort)
+        filters.apply(to: &q)
+        return q
+    }
+    private var filterable: Bool { slice == .albums || slice == .artists }
     private var isSyncingEmpty: Bool { slice != .playlists && library.count(section: section.key) == 0 }
     private var focused: Int? { focusedKey.flatMap { key in items.firstIndex { $0.ratingKey == key } } }
     private var focusedItem: PlexMetadata? { focused.map { items[$0] } }
@@ -53,6 +65,11 @@ struct MusicGridPage: View {
         GeometryReader { geo in
             ScrollViewReader { proxy in
                 ScrollView {
+                    if filters.isActive {
+                        MusicFilterChips(filters: $filters)
+                            .padding(.horizontal, Theme.Space.gutter)
+                            .padding(.top, Theme.Space.m)
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.minimum, maximum: 220), spacing: Self.spacing, alignment: .top)],
                               alignment: .leading, spacing: 22) {
                         ForEach(Array(items.enumerated()), id: \.element.ratingKey) { index, item in
@@ -91,9 +108,16 @@ struct MusicGridPage: View {
         .navigationSubtitle([section.title, loaded ? "\(items.count.formatted()) \(noun)" : nil]
             .compactMap { $0 }.joined(separator: " · "))
         .toolbar {
+            if filterable { ToolbarItem { MusicFilterMenu(filters: $filters, facets: facets, kind: kind) } }
             if !slice.sorts.isEmpty { ToolbarItem { MusicSortMenu(sorts: slice.sorts, selection: $sortRaw, descending: descendingBinding) } }
         }
-        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)") { await load() }
+        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)|\(filters)") { await load() }
+        .task(id: "\(section.key)|\(library.revision)") {
+            guard filterable else { return }
+            let answer = await library.musicFacets(section: section.key, kind: kind)
+            guard !Task.isCancelled else { return }
+            facets = answer
+        }
         .onChange(of: sortRaw, initial: true) { _, raw in
             commands.musicSorts = slice.sorts
             commands.musicSort = raw
@@ -126,6 +150,8 @@ struct MusicGridPage: View {
                 RoomMessage(title: "Reading \(name)", detail: total > 0 ? "\(done.formatted()) of \(total.formatted())" : nil)
             } else if case .failed(let message) = library.syncState, isSyncingEmpty {
                 RoomMessage(title: "Couldn’t read \(section.title)", detail: message, retry: { Task { await library.syncAll() } })
+            } else if loaded, filters.isActive {
+                RoomMessage(title: "Nothing matches these filters", detail: "Remove a filter above to see more.")
             } else if loaded {
                 RoomMessage(title: slice == .playlists ? "No Music Playlists" : "No Music Yet",
                             detail: slice == .playlists ? "Playlists you make in Plex appear here." : "Add music to this library in Plex and it appears here.")

@@ -185,6 +185,14 @@ final class LibraryStore {
         }.value
     }
 
+    /// What a music page can be filtered by (the Filter menu's values and counts).
+    func musicFacets(section: String, kind: String) async -> MusicFacets {
+        guard let index else { return MusicFacets() }
+        return await Task.detached(priority: .userInitiated) {
+            (try? index.musicFacets(section: section, kind: kind)) ?? MusicFacets()
+        }.value
+    }
+
     func genres(section: String, kinds: [String]) -> [String] {
         ((try? index?.genres(section: section, kinds: kinds)) ?? []).map(\.0)
     }

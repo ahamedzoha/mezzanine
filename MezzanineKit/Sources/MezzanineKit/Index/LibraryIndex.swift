@@ -148,6 +148,12 @@ public struct LibraryQuery: Sendable, Equatable, Hashable {
     public var albumType: String?
     public var mood: String?
     public var style: String?
+    public var country: String?
+    /// The record label (Plex's `studio`).
+    public var label: String?
+    /// File quality: a song's own; an album or artist matches when any of its songs does.
+    public var quality: AudioQuality.Tier?
+    public var plays: MusicPlays?
 
     public init(section: String, kinds: [String], sort: Sort = .title) {
         self.section = section
@@ -158,6 +164,7 @@ public struct LibraryQuery: Sendable, Equatable, Hashable {
     public var hasFilters: Bool {
         unwatchedOnly || inProgressOnly || watchedOnly || genre != nil || decade != nil || resolution != nil || hdrOnly || minAudioChannels != nil
             || parentRatingKey != nil || grandparentRatingKey != nil || albumType != nil || mood != nil || style != nil
+            || country != nil || label != nil || quality != nil || plays != nil
     }
 }
 
@@ -515,6 +522,10 @@ public final class LibraryIndex: Sendable {
         if let type = q.albumType { clauses.append("item.albumType = ?"); args.append(type) }
         if let mood = q.mood { clauses.append("item.moods LIKE ?"); args.append("%|\(mood)|%") }
         if let style = q.style { clauses.append("item.styles LIKE ?"); args.append("%|\(style)|%") }
+        if let country = q.country { clauses.append("item.countries LIKE ?"); args.append("%|\(country)|%") }
+        if let label = q.label { clauses.append("item.studio = ?"); args.append(label) }
+        if let tier = q.quality { clauses.append(MusicFacetSQL.quality(tier)) }
+        if let plays = q.plays { clauses.append(MusicFacetSQL.plays(plays)) }
         if q.hdrOnly { clauses.append("item.isHDR = 1") }
         if let ch = q.minAudioChannels { clauses.append("item.audioChannels >= ?"); args.append(ch) }
         return (sql + " WHERE " + clauses.joined(separator: " AND "), args)

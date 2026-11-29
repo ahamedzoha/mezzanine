@@ -415,12 +415,23 @@ private struct FilterChips: View {
     @Binding var filters: LibraryFilters
 
     var body: some View {
+        FilterChipRow(chips: filters.chips.map { chip in (chip.0, { chip.1(&filters) }) },
+                      clearAll: { filters = LibraryFilters() })
+    }
+}
+
+/// Removable filter chips and Clear All, shared by video libraries and music pages.
+struct FilterChipRow: View {
+    let chips: [(String, () -> Void)]
+    let clearAll: () -> Void
+
+    var body: some View {
         HStack(spacing: Theme.Space.s) {
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(filters.chips, id: \.0) { chip in
+                    ForEach(chips, id: \.0) { chip in
                         Button {
-                            withAnimation(Theme.Motion.quick) { chip.1(&filters) }
+                            withAnimation(Theme.Motion.quick) { chip.1() }
                         } label: {
                             HStack(spacing: 6) {
                                 Text(chip.0)
@@ -441,7 +452,7 @@ private struct FilterChips: View {
                 }
             }
             .scrollIndicators(.never)
-            Button { withAnimation(Theme.Motion.quick) { filters = LibraryFilters() } } label: {
+            Button { withAnimation(Theme.Motion.quick) { clearAll() } } label: {
                 Text("Clear All")
                     .font(Theme.Typeface.caption)
                     .foregroundStyle(Theme.inkSecondary)
