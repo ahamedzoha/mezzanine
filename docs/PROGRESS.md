@@ -32,7 +32,7 @@ owner's pick. See "Handoff: next session" below.
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### 1.6.1 (2026-11-29): self-measured loudness and Boost
+### 1.6.1 (2026-11-29): self-measured loudness and Boost — released (run 46242957052, DMG on both repos, appcast has 1.6.1)
 
 - Owner heard Bad Dreams (added today) far louder than Mr. Know It All: Plex had no loudness for it
   yet (analysis runs in nightly maintenance; 5 of the 60 newest songs had none), so it got 0 dB
