@@ -5,7 +5,8 @@ import MezzanineKit
 /// left while the songs scroll on the right, grouped by disc. One click plays a song and the
 /// album carries on after it; the playing song's title is lilac and its number is the level glyph.
 ///
-/// Keys: ↑/↓ move through the songs, Return or Space plays the one in hand (else the album),
+/// Keys: ↑/↓ move through the songs, Return plays the one in hand (else the album), Space pauses or
+/// resumes what plays,
 /// ⌘[ or Esc goes back.
 struct AlbumPage: View {
     let route: DetailRoute
@@ -151,14 +152,10 @@ struct AlbumPage: View {
         return .handled
     }
 
-    /// Space: pause or resume when the song in hand (or, with none, this album) already plays.
+    /// Space pauses or resumes what plays; with nothing loaded it starts the chosen song, else the album.
     private func spacePressed() -> KeyPress.Result {
-        if let song = focusedTrack {
-            if actions.isNowPlaying(song) { music.togglePlayPause() } else { play(song) }
-        } else if let album {
-            actions.playOrToggle(album)
-        } else { return .ignored }
-        return .handled
+        if !music.isActive, let song = focusedTrack { play(song); return .handled }
+        return actions.space(selection: nil, page: album)
     }
 
     private func move(_ direction: MoveCommandDirection) {

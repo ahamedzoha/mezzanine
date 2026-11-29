@@ -87,7 +87,7 @@ struct FolderBrowser: View {
             }
         }
         .onKeyPress(.return) { activateFocused(foldersOnly: false) }
-        .onKeyPress(.space) { activateFocused(foldersOnly: false) }
+        .onSpace { activateFocused(foldersOnly: false) }
         .onKeyPress(.delete) { goUp(); return .handled }
         .onChange(of: commands.enclosingFolderRequests) { _, _ in goUp() }
         .task(id: path.last?.key ?? "root") { await load() }

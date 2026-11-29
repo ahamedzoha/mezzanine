@@ -309,6 +309,17 @@ final class MusicActions {
         }
     }
 
+    /// Space on a browse page: pause or resume whatever is loaded, wherever the pointer is. Only with
+    /// nothing loaded does it start something: the keyboard's selection, else the page's own album,
+    /// artist or playlist. Never what the pointer rests on.
+    func space(selection: PlexMetadata?, page: PlexMetadata? = nil) -> KeyPress.Result {
+        guard let music else { return .ignored }
+        if music.isActive { music.togglePlayPause(); return .handled }
+        guard let item = selection ?? page else { return .ignored }
+        play(item)
+        return .handled
+    }
+
     /// Space: pause or resume what is playing, or else start `item`.
     func playOrToggle(_ item: PlexMetadata) {
         if isNowPlaying(item), let music { music.togglePlayPause() } else { play(item) }

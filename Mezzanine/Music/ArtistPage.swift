@@ -5,7 +5,7 @@ import MezzanineKit
 /// the discography (one shelf per kind of release) and Similar Artists scroll on the right.
 ///
 /// Keys: ↑/↓ move through Popular and then the shelves, ←/→ along a shelf, Return opens a sleeve
-/// or plays a song, Space plays it, ⌘[ or Esc goes back.
+/// or plays a song, Space pauses or resumes what plays, ⌘[ or Esc goes back.
 struct ArtistPage: View {
     let route: DetailRoute
     var contentFocus: FocusState<Bool>.Binding
@@ -28,6 +28,8 @@ struct ArtistPage: View {
     /// Row 0… are Popular's songs (one column each), then the shelves.
     @State private var focus: ShelfFocus?
     @State private var keyboardMoved = false
+    /// The focus only follows the pointer resting on a card: Return and Space leave it alone.
+    @State private var pointerFocus = false
 
     private var isTop: Bool { commands.path.last == route }
 
@@ -77,8 +79,8 @@ struct ArtistPage: View {
         .focusEffectDisabled()
         .focused(contentFocus)
         .onMoveCommand(perform: move)
-        .onKeyPress(.return) { activate(open: true) }
-        .onKeyPress(.space) { activate(open: false) }
+        .onKeyPress(.return) { activate() }
+        .onKeyPress(.space) { spacePressed() }
         .onKeyPress(.escape) {
             guard commands.canGoBack else { return .ignored }
             commands.goBack()
@@ -89,7 +91,9 @@ struct ArtistPage: View {
         .onChange(of: reportedItem, initial: true) { _, _ in report() }
         .onChange(of: isTop) { _, top in if top { report() } }
         .onChange(of: commands.playFocusedRequests) { _, _ in
-            if isTop { _ = activate(open: false) }
+            if isTop {
+                if let item = chosenItem, item.kind == .track { playPopular(item) } else if let item = chosenItem ?? artist { actions.play(item) }
+            }
         }
         .onChange(of: bioOpen, initial: true) { _, open in if isTop { commands.biography = (artist?.summary.map(bioIsLong) ?? false, open) } }
         .onChange(of: artist?.summary) { _, _ in if isTop { commands.biography = (artist?.summary.map(bioIsLong) ?? false, bioOpen) } }
@@ -191,7 +195,7 @@ struct ArtistPage: View {
                            inset: 12,
                            hidesTitle: group.id == "similar",
                            focusedColumn: focus?.row == row ? focus?.column : nil,
-                           onFocus: { column in setFocus(row: row, column: column, byKeyboard: false) },
+                           onHover: { column, inside in hover(row: row, column: column, inside: inside) },
                            onOpen: { commands.open($0) }, onPlay: { actions.play($0) })
                     .padding(.top, group.id == "similar" ? 0 : Theme.Space.m)
             }
@@ -215,10 +219,17 @@ struct ArtistPage: View {
         return items.indices.contains(focus.column) ? "\(shelfGroups[shelf].id)|\(items[focus.column].ratingKey)" : nil
     }
 
-    private func setFocus(row: Int, column: Int, byKeyboard: Bool) {
+    private func setFocus(row: Int, column: Int, byKeyboard: Bool, pointer: Bool = false) {
         keyboardMoved = byKeyboard
+        pointerFocus = pointer
         focus = ShelfFocus(row: row, column: column)
         if row >= popular.count, let item = focusedItem { playback.roomPalette = RoomPalette(item.ultraBlur) ?? playback.roomPalette }
+    }
+
+    /// The pointer previews a card while it rests there; leaving lets go of a preview.
+    private func hover(row: Int, column: Int, inside: Bool) {
+        if inside { setFocus(row: row, column: column, byKeyboard: false, pointer: true); return }
+        if pointerFocus, focus == ShelfFocus(row: row, column: column) { focus = nil; pointerFocus = false }
     }
 
     private func move(_ direction: MoveCommandDirection) {
@@ -239,19 +250,25 @@ struct ArtistPage: View {
         setFocus(row: row, column: column, byKeyboard: true)
     }
 
-    /// Return opens a sleeve (or plays a song); Space plays whatever is in hand, else the artist.
-    private func activate(open: Bool) -> KeyPress.Result {
-        guard let item = focusedItem else {
+    /// The song or card the keys or a click chose (a pointer preview doesn't count).
+    private var chosenItem: PlexMetadata? { pointerFocus ? nil : focusedItem }
+
+    /// Return opens the chosen sleeve (or plays the chosen song), else plays the artist.
+    private func activate() -> KeyPress.Result {
+        guard let item = chosenItem else {
             guard let artist else { return .ignored }
-            if open { actions.play(artist) } else { actions.playOrToggle(artist) }
+            actions.play(artist)
             return .handled
         }
-        // Space on what already plays pauses or resumes it instead of starting it over.
-        if !open, actions.isNowPlaying(item) { music.togglePlayPause(); return .handled }
-        if item.kind == .track { playPopular(item) }
-        else if open { commands.open(item) }
-        else { actions.play(item) }
+        if item.kind == .track { playPopular(item) } else { commands.open(item) }
         return .handled
+    }
+
+    /// Space pauses or resumes what plays; with nothing loaded it starts the chosen song or card,
+    /// else the artist.
+    private func spacePressed() -> KeyPress.Result {
+        if !music.isActive, let item = chosenItem, item.kind == .track { playPopular(item); return .handled }
+        return actions.space(selection: chosenItem, page: artist)
     }
 
     private func playPopular(_ song: PlexMetadata) {

@@ -29,16 +29,18 @@ struct MusicArt: View {
 
 /// A sleeve in a grid or on a shelf: the cover, its title, and its facts when it is lifted.
 ///
-/// The pointer lifts it at once; resting 120 ms (or the arrow keys) focuses it, which sets the title
-/// in lilac, shows the play disc and moves the room's light to its colours. No ring. A click opens
-/// the page; the disc plays. Artists are round, everything else square.
+/// The pointer lifts it at once; resting 120 ms previews it (title in lilac, the room's light in its
+/// colours) until the pointer leaves. The arrow keys select it the same way, and only that selection
+/// answers Return. No ring. A click opens the page; the disc plays. Artists are round, everything
+/// else square.
 struct MusicCard: View {
     let item: PlexMetadata
     /// Nil fills the grid column.
     var width: CGFloat? = nil
     var pixelWidth = 420
     let isFocused: Bool
-    let onFocus: () -> Void
+    /// True after the pointer rests on it, false when it leaves.
+    let onHover: (Bool) -> Void
     let onOpen: () -> Void
     let onPlay: () -> Void
 
@@ -79,10 +81,11 @@ struct MusicCard: View {
         .onHover { inside in
             withAnimation(Theme.Motion.lift) { hovering = inside }
             dwell?.cancel()
-            guard inside, !isFocused else { return }
+            guard inside else { onHover(false); return }
+            guard !isFocused else { return }
             dwell = Task {
                 try? await Task.sleep(for: Theme.Motion.hoverDwell)
-                if !Task.isCancelled { onFocus() }
+                if !Task.isCancelled { onHover(true) }
             }
         }
         .onTapGesture(perform: onOpen)
@@ -130,7 +133,7 @@ struct MusicShelf: View {
     var hidesTitle = false
     let focusedColumn: Int?
     var scrollsToFocus = false
-    let onFocus: (Int) -> Void
+    let onHover: (Int, Bool) -> Void
     let onOpen: (PlexMetadata) -> Void
     let onPlay: (PlexMetadata) -> Void
 
@@ -152,7 +155,7 @@ struct MusicShelf: View {
                     LazyHStack(alignment: .top, spacing: Theme.Space.l) {
                         ForEach(Array(items.enumerated()), id: \.element.ratingKey) { column, item in
                             MusicCard(item: item, width: cardWidth, pixelWidth: Int(cardWidth * 2), isFocused: focusedColumn == column,
-                                      onFocus: { onFocus(column) }, onOpen: { onOpen(item) }, onPlay: { onPlay(item) })
+                                      onHover: { onHover(column, $0) }, onOpen: { onOpen(item) }, onPlay: { onPlay(item) })
                                 .id("\(rowID)|\(item.ratingKey)")
                         }
                     }

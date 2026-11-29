@@ -73,7 +73,7 @@ struct TitlesPage: View {
             commands.open(item)
             return .handled
         }
-        .onKeyPress(.space) {
+        .onSpace {
             guard let item = focusedItem else { return .ignored }
             start(item, from: nil)
             return .handled

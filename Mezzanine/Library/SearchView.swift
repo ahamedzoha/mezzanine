@@ -49,7 +49,7 @@ struct SearchView: View {
             commands.open(results[focused])
             return .handled
         }
-        .onKeyPress(.space) { playFocused() }
+        .onSpace { playFocused() }
         .onKeyPress(characters: CharacterSet(charactersIn: "wW")) { titleActions.key($0, on: focusedItem) }
         .onChange(of: focusedItem, initial: true) { _, item in
             commands.hasFocusedTitle = item != nil

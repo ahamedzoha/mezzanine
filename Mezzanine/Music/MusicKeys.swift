@@ -240,3 +240,25 @@ extension MusicKey {
         return nil
     }
 }
+
+/// Space on any browse page: pauses or resumes the music whenever any is loaded, wherever the pointer
+/// rests, like Music's own reflex. Only with no music does the page's own Space (`fallback`) run, and
+/// a focused control (a button under Full Keyboard Access, a text field) still gets the key first.
+private struct MusicSpaceKey: ViewModifier {
+    let fallback: () -> KeyPress.Result
+    @Environment(MusicSession.self) private var music
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(.space) {
+            if music.isActive { music.togglePlayPause(); return .handled }
+            return fallback()
+        }
+    }
+}
+
+extension View {
+    /// Space pauses or resumes the music when any is loaded, else runs `fallback`.
+    func onSpace(_ fallback: @escaping () -> KeyPress.Result = { .ignored }) -> some View {
+        modifier(MusicSpaceKey(fallback: fallback))
+    }
+}

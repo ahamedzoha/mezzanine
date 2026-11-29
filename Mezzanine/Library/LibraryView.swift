@@ -150,7 +150,7 @@ struct LibraryView: View {
         .focused(contentFocus)
         .onMoveCommand(perform: move)
         .onKeyPress(.return) { openFocused() }
-        .onKeyPress(.space) { playFocused() }
+        .onSpace { playFocused() }
         .onKeyPress(.home) { jump(to: 0) }
         .onKeyPress(.end) { jump(to: items.count - 1) }
         .onKeyPress(characters: CharacterSet(charactersIn: "wW")) { titleActions.key($0, on: focusedItem) }

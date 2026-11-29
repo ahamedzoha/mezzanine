@@ -4,7 +4,7 @@ import MezzanineKit
 /// Albums (square sleeves) or Artists (round photos) as one grid, answered from the local index.
 ///
 /// Keys: arrows move (← at the first column returns to the sidebar), Home/End jump, Return opens,
-/// Space plays. A click opens; the play disc plays.
+/// Space pauses or resumes what plays. A click opens; the play disc plays.
 struct MusicGridPage: View {
     let section: PlexLibrarySection
     let slice: MusicSlice
@@ -57,7 +57,7 @@ struct MusicGridPage: View {
                               alignment: .leading, spacing: 22) {
                         ForEach(Array(items.enumerated()), id: \.element.ratingKey) { index, item in
                             MusicCard(item: item, isFocused: focusedKey == item.ratingKey,
-                                      onFocus: { setFocus(index, byKeyboard: false) },
+                                      onHover: { hover(index, inside: $0) },
                                       onOpen: { commands.open(item) },
                                       onPlay: { actions.play(item) })
                         }
@@ -80,15 +80,11 @@ struct MusicGridPage: View {
         .focused(contentFocus)
         .onMoveCommand(perform: move)
         .onKeyPress(.return) {
-            guard let item = focusedItem else { return .ignored }
+            guard keyboardMoved, let item = focusedItem else { return .ignored }
             commands.open(item)
             return .handled
         }
-        .onKeyPress(.space) {
-            guard let item = focusedItem else { return .ignored }
-            actions.playOrToggle(item)
-            return .handled
-        }
+        .onKeyPress(.space) { actions.space(selection: keyboardMoved ? focusedItem : nil) }
         .onKeyPress(.home) { jump(to: 0) }
         .onKeyPress(.end) { jump(to: items.count - 1) }
         .navigationTitle(slice.label)
@@ -115,7 +111,7 @@ struct MusicGridPage: View {
             commands.focusedItem = item
         }
         .onChange(of: commands.playFocusedRequests) { _, _ in
-            if commands.path.isEmpty, let item = focusedItem { actions.play(item) }
+            if commands.path.isEmpty, keyboardMoved, let item = focusedItem { actions.play(item) }
         }
         .onDisappear {
             commands.musicSorts = []
@@ -175,6 +171,12 @@ struct MusicGridPage: View {
         keyboardMoved = byKeyboard
         focusedKey = items[index].ratingKey
         playback.roomPalette = RoomPalette(items[index].ultraBlur) ?? .dark
+    }
+
+    /// The pointer previews a card while it rests there; leaving lets go unless the keys chose it.
+    private func hover(_ index: Int, inside: Bool) {
+        if inside { setFocus(index, byKeyboard: false); return }
+        if !keyboardMoved, items.indices.contains(index), focusedKey == items[index].ratingKey { focusedKey = nil }
     }
 
     private func move(_ direction: MoveCommandDirection) {

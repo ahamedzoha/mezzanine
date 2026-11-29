@@ -208,6 +208,8 @@ struct AppShell: View {
         } detail: {
             detailColumn
         }
+        // Space anywhere else in the window (the sidebar, an empty page) still pauses the music.
+        .onSpace()
         .onChange(of: commands.surpriseRequests) { _, _ in surprise() }
         .onChange(of: canSurprise, initial: true) { _, can in commands.canSurprise = can }
         .sheet(item: $commands.artworkRequest) { request in

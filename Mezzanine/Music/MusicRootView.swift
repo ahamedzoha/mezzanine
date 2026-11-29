@@ -6,7 +6,7 @@ import MezzanineKit
 /// wall, and Plex's own music rows follow as shelves.
 ///
 /// Keys: arrows move across the wall and the shelves (← at the first column returns to the
-/// sidebar), Return opens, Space plays.
+/// sidebar), Return opens, Space pauses or resumes what plays.
 struct MusicRootView: View {
     let section: PlexLibrarySection
     var contentFocus: FocusState<Bool>.Binding
@@ -61,7 +61,7 @@ struct MusicRootView: View {
                             MusicShelf(title: shelf.title, items: shelf.items, rowID: shelf.id,
                                        focusedColumn: hasFocus && focus.row == row ? focus.column : nil,
                                        scrollsToFocus: keyboardMoved,
-                                       onFocus: { setFocus(row: row, column: $0, byKeyboard: false) },
+                                       onHover: { hover(row: row, column: $0, inside: $1) },
                                        onOpen: { commands.open($0) }, onPlay: { actions.play($0) })
                         }
                     }
@@ -80,15 +80,11 @@ struct MusicRootView: View {
         .focused(contentFocus)
         .onMoveCommand(perform: move)
         .onKeyPress(.return) {
-            guard let item = focusedItem else { return .ignored }
+            guard keyboardMoved, let item = focusedItem else { return .ignored }
             commands.open(item)
             return .handled
         }
-        .onKeyPress(.space) {
-            guard let item = focusedItem else { return .ignored }
-            actions.playOrToggle(item)
-            return .handled
-        }
+        .onKeyPress(.space) { actions.space(selection: keyboardMoved ? focusedItem : nil) }
         .navigationTitle(section.title)
         // The header beside the wall already says the facts: the toolbar keeps only the name.
         .navigationSubtitle("")
@@ -101,7 +97,7 @@ struct MusicRootView: View {
             commands.focusedItem = item
         }
         .onChange(of: commands.playFocusedRequests) { _, _ in
-            if commands.path.isEmpty, let item = focusedItem { actions.play(item) }
+            if commands.path.isEmpty, keyboardMoved, let item = focusedItem { actions.play(item) }
         }
         .onDisappear {
             if commands.path.isEmpty { commands.hasFocusedTitle = false; commands.focusedItem = nil }
@@ -152,7 +148,7 @@ struct MusicRootView: View {
         let row = index / Self.wallColumns, column = index % Self.wallColumns
         let focused = hasFocus && focus.row == row && focus.column == column
         return WallTile(item: item, isFocused: focused, size: tile,
-                        onFocus: { setFocus(row: row, column: column, byKeyboard: false) },
+                        onHover: { hover(row: row, column: column, inside: $0) },
                         onOpen: { commands.open(item) }, onPlay: { actions.play(item) })
             .id("\(rows.indices.contains(row) ? rows[row].id : "wall")|\(item.ratingKey)")
     }
@@ -247,6 +243,12 @@ struct MusicRootView: View {
         playback.roomPalette = RoomPalette(rows[row].items[column].ultraBlur) ?? .dark
     }
 
+    /// The pointer previews a cover while it rests there; leaving lets go unless the keys chose it.
+    private func hover(row: Int, column: Int, inside: Bool) {
+        if inside { setFocus(row: row, column: column, byKeyboard: false); return }
+        if hasFocus, !keyboardMoved, focus == ShelfFocus(row: row, column: column) { hasFocus = false }
+    }
+
     private func clampFocus() {
         guard hasFocus else { return }
         guard !rows.isEmpty else { hasFocus = false; return }
@@ -279,7 +281,7 @@ private struct WallTile: View {
     let item: PlexMetadata
     let isFocused: Bool
     let size: CGFloat
-    let onFocus: () -> Void
+    let onHover: (Bool) -> Void
     let onOpen: () -> Void
     let onPlay: () -> Void
 
@@ -304,10 +306,11 @@ private struct WallTile: View {
             .onHover { inside in
                 withAnimation(Theme.Motion.lift) { hovering = inside }
                 dwell?.cancel()
-                guard inside, !isFocused else { return }
+                guard inside else { onHover(false); return }
+                guard !isFocused else { return }
                 dwell = Task {
                     try? await Task.sleep(for: Theme.Motion.hoverDwell)
-                    if !Task.isCancelled { onFocus() }
+                    if !Task.isCancelled { onHover(true) }
                 }
             }
             .onTapGesture(perform: onOpen)

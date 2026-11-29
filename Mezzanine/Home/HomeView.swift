@@ -233,7 +233,7 @@ struct HomeView: View {
             commands.open(item)
             return .handled
         }
-        .onKeyPress(.space) { playFocused() }
+        .onSpace { playFocused() }
         .onKeyPress(characters: CharacterSet(charactersIn: "wW")) { titleActions.key($0, on: model.focusedItem) }
         .onKeyPress(characters: CharacterSet(charactersIn: "iI")) { _ in
             withAnimation(Theme.Motion.object(reduceMotion)) { showsDetails.toggle() }

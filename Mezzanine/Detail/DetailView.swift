@@ -91,7 +91,7 @@ struct DetailView: View {
         .focusable()
         .focusEffectDisabled()
         .focused(contentFocus)
-        .onKeyPress(.space) { playPrimary() }
+        .onSpace { playPrimary() }
         .onKeyPress(.return) { playFocusedEpisode() }
         .onKeyPress(.escape) { commands.goBack(); return .handled }
         .onKeyPress(characters: CharacterSet(charactersIn: "wW")) { press in

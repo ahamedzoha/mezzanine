@@ -139,10 +139,10 @@ struct SongsPage: View {
         if new == sort { reversed.toggle() } else { sortRaw = new.rawValue }
     }
 
+    /// Space pauses or resumes what plays; with nothing loaded it starts the chosen song.
     private func spacePressed() -> KeyPress.Result {
-        guard let row = focusedRow else { return .ignored }
-        if actions.isNowPlaying(row.item) { music.togglePlayPause() } else { play(row) }
-        return .handled
+        if !music.isActive, let row = focusedRow { play(row); return .handled }
+        return actions.space(selection: nil)
     }
 
     private func jump(to index: Int) -> KeyPress.Result {

@@ -115,13 +115,11 @@ struct PlaylistPage: View {
         return .handled
     }
 
+    /// Space pauses or resumes what plays; with nothing loaded it starts the chosen song, else the
+    /// playlist.
     private func spacePressed() -> KeyPress.Result {
-        if let song = focusedSong {
-            if actions.isNowPlaying(song) { music.togglePlayPause() } else { play(song) }
-        } else if let playlist {
-            actions.playOrToggle(playlist)
-        } else { return .ignored }
-        return .handled
+        if !music.isActive, let song = focusedSong { play(song); return .handled }
+        return actions.space(selection: nil, page: playlist)
     }
 
     private func move(_ direction: MoveCommandDirection) {
