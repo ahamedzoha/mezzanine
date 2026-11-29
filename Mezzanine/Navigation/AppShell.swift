@@ -134,7 +134,7 @@ struct AppShell: View {
         .task(id: "\(library.indexKey ?? "")|\(library.lastSyncedAt?.timeIntervalSince1970 ?? 0)|\(spotlight.enabled)") {
             guard library.lastSyncedAt != nil else { return }
             spotlight.update(index: library.index, key: library.indexKey,
-                                   sections: commands.sections.filter { !$0.isPersonalMedia }.map(\.key))
+                                   sections: commands.sections.filter { !$0.isPersonalMedia }.map(\.key) + commands.musicSections.map(\.key))
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             spotlightActivity = activity

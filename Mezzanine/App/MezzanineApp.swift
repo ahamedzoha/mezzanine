@@ -109,6 +109,9 @@ struct MezzanineApp: App {
                     }
                     #endif
                     IntentBridge.shared.start(session: session, library: library, playback: playback, commands: commands)
+                    IntentBridge.shared.music = musicActions
+                    IntentBridge.shared.radio = musicRadio
+                    commands.resolveItem = { [weak library] key in (try? library?.index?.item(key))??.metadata() }
                     titleActions.start(session: session, library: library, playback: playback, commands: commands, pins: pins, watchlist: watchlist)
                     updater.isWatching = { [playback] in playback.item != nil }
                     notifier.start(library: library, session: session, commands: commands)

@@ -322,8 +322,13 @@ final class AppCommandCenter {
         guard isSignedIn, !isPlayerOpen else { pendingTitle = ratingKey; return }
         pendingTitle = nil
         isQuickOpenShown = false
+        // An artist or album (Spotlight, Shortcuts) opens its Music page, not a film's.
+        if let item = resolveItem?(ratingKey), item.isMusic { open(item); return }
         open(ratingKey: ratingKey)
     }
+
+    /// The indexed item for a key (set by the shell), so a bare key can find its kind.
+    @ObservationIgnored var resolveItem: ((String) -> PlexMetadata?)?
 
     func openPendingTitle() {
         guard let key = pendingTitle else { return }

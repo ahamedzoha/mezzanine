@@ -595,16 +595,18 @@ public final class LibraryIndex: Sendable {
     }
 
     /// Every film and show of these sections, without their JSON (Spotlight).
-    public func spotlightTitles(sections: [String]) throws -> [(ratingKey: String, kind: String, title: String, year: Int?, summary: String, genres: [String])] {
+    /// Films, shows, and music's artists and albums (with the album's artist as `byline`).
+    public func spotlightTitles(sections: [String]) throws -> [(ratingKey: String, kind: String, title: String, year: Int?, summary: String, genres: [String], byline: String?)] {
         guard !sections.isEmpty else { return [] }
         return try pool.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT ratingKey, kind, title, year, summary, genres FROM item
-                WHERE kind IN ('movie','show') AND section IN (\(sections.map { _ in "?" }.joined(separator: ","))) ORDER BY ratingKey
+                SELECT ratingKey, kind, title, year, summary, genres, parentTitle FROM item
+                WHERE kind IN ('movie','show','artist','album') AND section IN (\(sections.map { _ in "?" }.joined(separator: ","))) ORDER BY ratingKey
                 """, arguments: StatementArguments(sections)).map { row in
                 let genres: String = row["genres"]
-                return (row["ratingKey"], row["kind"], row["title"], row["year"], row["summary"],
-                        genres.split(separator: "|").map(String.init))
+                let kind: String = row["kind"]
+                return (row["ratingKey"], kind, row["title"], row["year"], row["summary"],
+                        genres.split(separator: "|").map(String.init), kind == "album" ? row["parentTitle"] : nil)
             }
         }
     }

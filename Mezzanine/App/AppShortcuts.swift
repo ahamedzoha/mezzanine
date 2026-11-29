@@ -12,6 +12,8 @@ final class IntentBridge {
     private(set) weak var library: LibraryStore?
     private(set) weak var playback: PlaybackCoordinator?
     private(set) weak var commands: AppCommandCenter?
+    weak var music: MusicActions?
+    weak var radio: MusicRadio?
 
     func start(session: SessionStore, library: LibraryStore, playback: PlaybackCoordinator, commands: AppCommandCenter) {
         self.session = session
@@ -44,7 +46,7 @@ final class IntentBridge {
 }
 
 nonisolated enum IntentProblem: Error, CustomLocalizedStringResourceConvertible {
-    case signedOut, notConnected, nothingToResume, nothingUnwatched, gone
+    case signedOut, notConnected, nothingToResume, nothingUnwatched, gone, noMusic
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -53,6 +55,7 @@ nonisolated enum IntentProblem: Error, CustomLocalizedStringResourceConvertible 
         case .nothingToResume: "Nothing is in progress."
         case .nothingUnwatched: "Nothing unwatched here."
         case .gone: "That title isn’t on the server any more."
+        case .noMusic: "There’s no music library on this server."
         }
     }
 }
@@ -169,6 +172,107 @@ nonisolated struct SurpriseMeIntent: AppIntent {
     }
 }
 
+/// An artist or album of the profile in use.
+nonisolated struct MusicEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Music")
+    static let defaultQuery = MusicQuery()
+
+    let id: String
+    let name: String
+    let detail: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(detail)") }
+
+    init(_ item: PlexMetadata, owner: String) {
+        id = "\(owner)|\(item.ratingKey)"
+        name = item.title
+        detail = item.kind == .artist ? "Artist" : (["Album", item.parentTitle, item.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
+    }
+}
+
+nonisolated struct MusicQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [MusicEntity] {
+        let bridge = await IntentBridge.shared
+        try await bridge.ready()
+        guard let index = await bridge.library?.index, let owner = await bridge.owner else { return [] }
+        return identifiers.compactMap { id in
+            guard let key = IntentBridge.ratingKey(id, owner: owner) else { return nil }
+            return (try? index.item(key))??.metadata().map { MusicEntity($0, owner: owner) }
+        }
+    }
+
+    func entities(matching string: String) async throws -> [MusicEntity] {
+        let bridge = await IntentBridge.shared
+        try await bridge.ready()
+        guard let library = await bridge.library, let owner = await bridge.owner else { return [] }
+        return await library.searchMusic(string, limit: 40).filter { $0.kind == .artist || $0.kind == .album }
+            .prefix(20).map { MusicEntity($0, owner: owner) }
+    }
+
+    func suggestedEntities() async throws -> [MusicEntity] {
+        let bridge = await IntentBridge.shared
+        try await bridge.ready()
+        guard let library = await bridge.library, let owner = await bridge.owner,
+              let section = await bridge.commands?.musicSections.first?.key else { return [] }
+        let albums = await library.items(LibraryQuery(section: section, kinds: ["album"], sort: .recentlyPlayed))
+        return albums.prefix(20).map { MusicEntity($0, owner: owner) }
+    }
+}
+
+struct PlayMusicIntent: AppIntent {
+    nonisolated static let title: LocalizedStringResource = "Play Music"
+    nonisolated static let description = IntentDescription("Plays an album, or an artist’s songs.")
+    nonisolated static let openAppWhenRun = true
+
+    @Parameter(title: "Album or artist") var target: MusicEntity
+    @Parameter(title: "Shuffle", default: false) var shuffled: Bool
+    nonisolated static var parameterSummary: some ParameterSummary { Summary("Play \(\.$target)") { \.$shuffled } }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let bridge = IntentBridge.shared
+        try await bridge.ready()
+        guard let owner = bridge.owner, let key = IntentBridge.ratingKey(target.id, owner: owner),
+              let item = (try? bridge.library?.index?.item(key))??.metadata() else { throw IntentProblem.gone }
+        bridge.music?.play(item, shuffled: shuffled)
+        return .result()
+    }
+}
+
+struct StartArtistRadioIntent: AppIntent {
+    nonisolated static let title: LocalizedStringResource = "Start Radio"
+    nonisolated static let description = IntentDescription("Plays an endless station from an artist or album: it, then music like it.")
+    nonisolated static let openAppWhenRun = true
+
+    @Parameter(title: "Artist or album") var target: MusicEntity
+    nonisolated static var parameterSummary: some ParameterSummary { Summary("Start radio from \(\.$target)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let bridge = IntentBridge.shared
+        try await bridge.ready()
+        guard let owner = bridge.owner, let key = IntentBridge.ratingKey(target.id, owner: owner),
+              let item = (try? bridge.library?.index?.item(key))??.metadata() else { throw IntentProblem.gone }
+        bridge.radio?.startRadio(from: item)
+        return .result()
+    }
+}
+
+nonisolated struct PlayLibraryRadioIntent: AppIntent {
+    static let title: LocalizedStringResource = "Play Whole Library Radio"
+    static let description = IntentDescription("Plays the whole music library as an endless station, leaning on what you play and rate.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let bridge = IntentBridge.shared
+        try await bridge.ready()
+        guard bridge.commands?.musicSections.isEmpty == false else { throw IntentProblem.noMusic }
+        bridge.radio?.start(.library, title: "Whole Library")
+        return .result()
+    }
+}
+
 nonisolated struct MezzanineShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: ResumeWatchingIntent(), phrases: ["Resume watching in \(.applicationName)", "Resume \(.applicationName)"],
@@ -179,5 +283,11 @@ nonisolated struct MezzanineShortcuts: AppShortcutsProvider {
                     shortTitle: "Open Title", systemImageName: "film")
         AppShortcut(intent: SurpriseMeIntent(), phrases: ["Surprise me in \(.applicationName)", "Surprise me with \(.applicationName)"],
                     shortTitle: "Surprise Me", systemImageName: "dice")
+        AppShortcut(intent: PlayMusicIntent(), phrases: ["Play music in \(.applicationName)", "Play \(\.$target) in \(.applicationName)"],
+                    shortTitle: "Play Music", systemImageName: "music.note")
+        AppShortcut(intent: StartArtistRadioIntent(), phrases: ["Start radio in \(.applicationName)", "Start \(\.$target) radio in \(.applicationName)"],
+                    shortTitle: "Start Radio", systemImageName: "dot.radiowaves.left.and.right")
+        AppShortcut(intent: PlayLibraryRadioIntent(), phrases: ["Play library radio in \(.applicationName)"],
+                    shortTitle: "Library Radio", systemImageName: "radio")
     }
 }

@@ -3,7 +3,7 @@ import CoreSpotlight
 import CryptoKit
 import MezzanineKit
 
-/// The libraries' films and shows in macOS Spotlight. One server and profile at a time: switching
+/// The libraries' films and shows, and music's artists and albums, in macOS Spotlight. One server and profile at a time: switching
 /// or signing out takes the others away. Written only when a title was added, removed or renamed.
 @MainActor
 @Observable
@@ -24,7 +24,8 @@ final class SpotlightIndex {
     /// Debug builds would put every title in Spotlight twice: only with -SpotlightIndex YES.
     private var isAllowed: Bool {
         #if DEBUG
-        enabled && UserDefaults.standard.bool(forKey: "SpotlightIndex")
+        // -SpotlightClear YES takes a test's titles out and must not write them back.
+        enabled && UserDefaults.standard.bool(forKey: "SpotlightIndex") && !UserDefaults.standard.bool(forKey: "SpotlightClear")
         #else
         enabled
         #endif
@@ -103,11 +104,14 @@ final class SpotlightIndex {
         var hash = SHA256()
         hash.update(data: Data(key.utf8))
         let items = titles.map { title -> CSSearchableItem in
-            hash.update(data: Data("\(title.ratingKey)\u{1}\(title.title)\u{1}\(title.year ?? 0)\u{1}\(title.summary)\u{2}".utf8))
-            let set = CSSearchableItemAttributeSet(contentType: title.kind == "movie" ? .movie : .audiovisualContent)
+            hash.update(data: Data("\(title.ratingKey)\u{1}\(title.title)\u{1}\(title.year ?? 0)\u{1}\(title.summary)\u{1}\(title.byline ?? "")\u{2}".utf8))
+            let isMusic = title.kind == "artist" || title.kind == "album"
+            let set = CSSearchableItemAttributeSet(contentType: title.kind == "movie" ? .movie : isMusic ? .audio : .audiovisualContent)
             set.title = title.title
             set.displayName = title.title
-            let facts = [title.kind == "movie" ? "Film" : "Show", title.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+            let kindName = switch title.kind { case "movie": "Film"; case "artist": "Artist"; case "album": "Album"; default: "Show" }
+            let facts = [kindName, title.byline, title.year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+            if let byline = title.byline { set.artist = byline; set.album = title.title }
             set.contentDescription = title.summary.isEmpty ? facts : "\(facts)\n\(title.summary)"
             set.genre = title.genres.first
             set.keywords = title.genres
