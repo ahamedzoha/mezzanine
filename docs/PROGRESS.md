@@ -30,6 +30,15 @@ radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). Next after its release: M5
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
+### Waiting on the owner after 1.4.0 (M4 radio)
+
+Released 2026-11-29 (release run 46231222165, DMG on both repos, appcast has 1.4.0). To try on the
+installed app: radio refills by ear (gapless/crossfade into added songs), Echo on a real queue,
+Bridge's song fields by keyboard, Full Keyboard Access and VoiceOver on the station tiles, the
+sidebar Radio row, windows under 900 pt; the direction ("Dial") and station names were the
+session's choice, open to the owner's redirect. Next milestone: M5 (organize), or the owner's pick.
+Trial result (M4, solo Opus, no agents): about 50 min of building, plus about 25 min of release CI.
+
 ### Waiting on the owner after 1.3.0
 
 Not yet looked at on screen (screen captures stopped while the owner used the Mac): the menu-bar
