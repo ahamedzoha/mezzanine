@@ -51,6 +51,8 @@ struct SongRowView: View {
     let isFocused: Bool
     /// A single click: the row is in hand (Return or Space then plays it).
     var onSelect: () -> Void = {}
+    /// Entries a playlist row adds to its menu (Move Up, Remove from Playlist).
+    var editMenu: [SongRowEdit] = []
     /// A double-click, Return, or the accessibility action.
     let onPlay: () -> Void
 
@@ -121,7 +123,16 @@ struct SongRowView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Plays")
         .accessibilityAction { onPlay() }
-        .contextMenu { MusicContextMenu(item: song) }
+        .contextMenu {
+            MusicContextMenu(item: song)
+            if !editMenu.isEmpty {
+                Divider()
+                ForEach(editMenu) { edit in Button(edit.title, role: edit.destructive ? .destructive : nil, action: edit.action) }
+            }
+        }
+        .accessibilityActions {
+            ForEach(editMenu) { edit in Button(edit.title, action: edit.action) }
+        }
     }
 }
 
@@ -177,4 +188,12 @@ struct SongHeader: View {
             Text(name)
         }
     }
+}
+
+/// One edit a row offers in its menu and to VoiceOver.
+struct SongRowEdit: Identifiable {
+    let title: String
+    var destructive = false
+    let action: () -> Void
+    var id: String { title }
 }

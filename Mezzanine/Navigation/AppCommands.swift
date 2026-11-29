@@ -418,6 +418,9 @@ struct MezzanineCommands: Commands {
             Button("Start Radio") { musicActions.startRadio(from: item) }
                 .keyboardShortcut(live ? keys.menuShortcut(.startRadio) : nil)
         }
+        if item.kind != .playlist {
+            AddToPlaylistMenu(items: [item]).environment(musicActions)
+        }
         if item.kind != .artist && item.kind != .playlist {
             Divider()
             Button("Go to Artist") { musicActions.goToArtist(of: item) }

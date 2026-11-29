@@ -231,6 +231,7 @@ struct AppShell: View {
             Text("The files go to the Trash. Nothing changes on the Plex server.")
         }
         .modifier(TitleActionPrompts(actions: titleActions))
+        .modifier(NewPlaylistPrompt())
         .onChange(of: titleActions.confirmation == nil) { _, closed in commands.isModalShown = !closed }
         .onChange(of: commands.downloadRemoval == nil) { _, closed in commands.isModalShown = !closed }
         .onChange(of: commands.artworkRequest == nil) { _, closed in commands.isModalShown = !closed }

@@ -2,9 +2,11 @@ import SwiftUI
 import MezzanineKit
 
 /// An audio playlist: its cover, name and facts on the left, its songs in order on the right.
-/// Read-only in Music M1 (editing arrives in M5; nothing here changes or deletes a playlist).
+/// A playlist the owner made takes edits here: ⌫ takes the song in hand out, ⌥↑/⌥↓ or a drag
+/// moves it, ⌘Z undoes either. Smart playlists stay read-only; nothing here deletes a playlist.
 ///
-/// Keys: ↑/↓ move, Return or Space plays the song in hand (else the playlist), ⌘[ or Esc goes back.
+/// Keys: ↑/↓ move, Return plays the song in hand (else the playlist), Space pauses or resumes,
+/// ⌘[ or Esc goes back.
 struct PlaylistPage: View {
     let route: DetailRoute
     var contentFocus: FocusState<Bool>.Binding
@@ -16,6 +18,7 @@ struct PlaylistPage: View {
     @Environment(MusicActions.self) private var actions
     @Environment(MusicSession.self) private var music
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.undoManager) private var undoManager
     @State private var playlist: PlexMetadata?
     @State private var songs: [PlexMetadata] = []
     @State private var loaded = false
@@ -25,8 +28,12 @@ struct PlaylistPage: View {
     @State private var attempt = 0
 
     private var isTop: Bool { commands.path.last == route }
-    /// A playlist can hold one song twice: rows are identified by their place and the song's key.
-    private var focusedSong: PlexMetadata? { focused.flatMap { key in songs.first { $0.ratingKey == key } } }
+    /// A playlist can hold one song twice: rows are its entries (`playlistItemID`), else the song.
+    private func entryID(_ song: PlexMetadata) -> String { song.entryKey }
+    private var focusedIndex: Int? { focused.flatMap { key in songs.firstIndex { entryID($0) == key } } }
+    private var focusedSong: PlexMetadata? { focusedIndex.map { songs[$0] } }
+    private var isEditable: Bool { playlist.map { !$0.isSmart } ?? false }
+    private var editor: PlaylistEditor { actions.playlists }
 
     var body: some View {
         SleevePage { art in
@@ -47,6 +54,16 @@ struct PlaylistPage: View {
         .onMoveCommand(perform: move)
         .onKeyPress(.return) { playFocused() }
         .onKeyPress(.space) { spacePressed() }
+        .onKeyPress(keys: [.delete, .deleteForward]) { _ in
+            guard isEditable, let i = focusedIndex else { return .ignored }
+            remove(at: i)
+            return .handled
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            guard press.modifiers == .option, isEditable, let i = focusedIndex else { return .ignored }
+            move(from: i, to: press.key == .upArrow ? i - 1 : i + 1)
+            return .handled
+        }
         .onKeyPress(.escape) {
             guard commands.canGoBack else { return .ignored }
             commands.goBack()
@@ -55,6 +72,11 @@ struct PlaylistPage: View {
         .navigationTitle(playlist?.title ?? "")
         .navigationSubtitle("Playlist")
         .task(id: "\(route.ratingKey)|\(attempt)") { await load() }
+        // Another page added songs here: read the list again.
+        .onChange(of: editor.revision) { _, _ in if !isTop { attempt += 1 } }
+        #if DEBUG
+        .task { await debugEdits() }
+        #endif
         .onChange(of: reportedItem, initial: true) { _, _ in report() }
         .onChange(of: isTop) { _, top in if top { report() } }
         .onChange(of: commands.playFocusedRequests) { _, _ in
@@ -86,10 +108,16 @@ struct PlaylistPage: View {
         let columns = SongColumns.table(width: width)
         return LazyVStack(alignment: .leading, spacing: 0) {
             SongHeader(columns: columns).padding(.bottom, 4)
-            ForEach(Array(songs.enumerated()), id: \.element.ratingKey) { i, song in
-                SongRowView(song: song, number: i + 1, columns: columns, height: 40, isFocused: focused == song.ratingKey,
-                            onSelect: { focused = song.ratingKey }) { play(song) }
-                    .id(song.ratingKey)
+            ForEach(Array(songs.enumerated()), id: \.element.entryKey) { i, song in
+                let id = entryID(song)
+                SongRowView(song: song, number: i + 1, columns: columns, height: 40, isFocused: focused == id,
+                            onSelect: { focused = id }, editMenu: edits(at: i)) { play(song) }
+                    .id(id)
+                    .modifier(PlaylistRowDrag(enabled: isEditable, id: id) { dragged in
+                        guard let from = songs.firstIndex(where: { entryID($0) == dragged }) else { return false }
+                        move(from: from, to: i)
+                        return true
+                    })
             }
         }
     }
@@ -104,9 +132,83 @@ struct PlaylistPage: View {
         }
     }
 
+    // MARK: Editing
+
+    private func edits(at i: Int) -> [SongRowEdit] {
+        guard isEditable else { return [] }
+        var out: [SongRowEdit] = []
+        if i > 0 { out.append(SongRowEdit(title: "Move Up") { move(from: i, to: i - 1) }) }
+        if i < songs.count - 1 { out.append(SongRowEdit(title: "Move Down") { move(from: i, to: i + 1) }) }
+        out.append(SongRowEdit(title: "Remove from Playlist", destructive: true) { remove(at: i) })
+        return out
+    }
+
+    /// Takes an entry out at once; the server follows, and the list comes back if it refuses.
+    private func remove(at i: Int) {
+        guard let playlist, songs.indices.contains(i) else { return }
+        let before = songs
+        let entry = songs.remove(at: i)
+        let neighbour = i > 0 ? before[i - 1] : nil
+        if songs.indices.contains(i) { focused = entryID(songs[i]) } else { focused = songs.last.map(entryID) }
+        AccessibilityNotification.Announcement("Removed \(MusicFormat.songTitle(entry.title))").post()
+        Task {
+            if await !editor.remove(entry, from: playlist) { songs = before; return }
+            undoManager?.registerUndo(withTarget: editor) { _ in
+                Task { @MainActor in
+                    if let items = await editor.restore(entry, after: neighbour, in: playlist) {
+                        songs = items.filter { $0.kind == .track }
+                    } else {
+                        var list = songs
+                        list.insert(entry, at: min(i, list.count))
+                        songs = list
+                    }
+                }
+            }
+            undoManager?.setActionName("Remove from Playlist")
+        }
+    }
+
+    /// Moves an entry to another place (a key, a drag or the menu); the server follows.
+    private func move(from: Int, to: Int) {
+        guard let playlist, songs.indices.contains(from), songs.indices.contains(to), from != to else { return }
+        let before = songs
+        var list = songs
+        let entry = list.remove(at: from)
+        list.insert(entry, at: to)
+        songs = list
+        focused = entryID(entry)
+        keyboardMoved = true
+        let after = to > 0 ? list[to - 1] : nil
+        Task {
+            if await !editor.move(entry, after: after, in: playlist) { songs = before; return }
+            undoManager?.registerUndo(withTarget: editor) { _ in
+                Task { @MainActor in
+                    guard let now = songs.firstIndex(where: { entryID($0) == entryID(entry) }) else { return }
+                    move(from: now, to: from)
+                }
+            }
+            undoManager?.setActionName("Move in Playlist")
+        }
+    }
+
+    #if DEBUG
+    /// -PlaylistEdits "remove:0,move:0:2": edits once the songs are in (with -MezzanineNoActivity they print ACTION).
+    private func debugEdits() async {
+        guard let script = UserDefaults.standard.string(forKey: "PlaylistEdits") else { return }
+        while songs.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+        for step in script.split(separator: ",") {
+            let parts = step.split(separator: ":").compactMap { Int($0) }
+            if step.hasPrefix("remove"), let i = parts.first { remove(at: i) }
+            if step.hasPrefix("move"), parts.count == 2 { move(from: parts[0], to: parts[1]) }
+            try? await Task.sleep(for: .milliseconds(500))
+            print("PLAYLIST order \(songs.map(\.ratingKey).joined(separator: ","))")
+        }
+    }
+    #endif
+
     private func play(_ song: PlexMetadata) {
         guard let playlist else { return }
-        focused = song.ratingKey
+        focused = entryID(song)
         actions.play(song: song, in: songs, title: playlist.title, kind: .playlist, ratingKey: playlist.ratingKey)
     }
 
@@ -124,11 +226,11 @@ struct PlaylistPage: View {
 
     private func move(_ direction: MoveCommandDirection) {
         guard !songs.isEmpty else { return }
-        let current = focused.flatMap { key in songs.firstIndex { $0.ratingKey == key } }
+        let current = focusedIndex
         keyboardMoved = true
         switch direction {
-        case .down: focused = songs[min(songs.count - 1, (current ?? -1) + 1)].ratingKey
-        case .up: focused = songs[max(0, (current ?? songs.count) - 1)].ratingKey
+        case .down: focused = entryID(songs[min(songs.count - 1, (current ?? -1) + 1)])
+        case .up: focused = entryID(songs[max(0, (current ?? songs.count) - 1)])
         case .left: commands.focusSidebar()
         default: break
         }
@@ -159,4 +261,33 @@ struct PlaylistPage: View {
             loaded = true
         }
     }
+}
+
+/// A playlist row can be dragged onto another row to take its place.
+private struct PlaylistRowDrag: ViewModifier {
+    let enabled: Bool
+    let id: String
+    let onDrop: (String) -> Bool
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .draggable(id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let dragged = ids.first, dragged != id else { return false }
+                    return onDrop(dragged)
+                } isTargeted: { targeted = $0 }
+                .overlay(alignment: .top) {
+                    if targeted { Rectangle().fill(Theme.lilac).frame(height: 2).allowsHitTesting(false) }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension PlexMetadata {
+    /// A playlist entry's own identity (its `playlistItemID`), else the song's.
+    var entryKey: String { playlistItemID.map { "e\($0)" } ?? ratingKey }
 }

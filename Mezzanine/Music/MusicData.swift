@@ -247,8 +247,11 @@ final class MusicActions {
     @ObservationIgnored private weak var commands: AppCommandCenter?
     /// Radio, for the menus (set by the app).
     @ObservationIgnored weak var radio: MusicRadio?
+    /// Playlist edits (Add to Playlist, the playlist page).
+    let playlists = PlaylistEditor()
 
     func configure(session: SessionStore, library: LibraryStore, music: MusicSession, commands: AppCommandCenter) {
+        playlists.configure(session: session)
         self.session = session
         self.library = library
         self.music = music

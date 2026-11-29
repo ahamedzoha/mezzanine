@@ -89,6 +89,8 @@ public struct PlexMetadata: Decodable, Sendable, Identifiable, Hashable {
     /// Playlists: `audio`, `video`, `photo`; and whether the server builds it from rules.
     public let playlistType: String?
     public let isSmart: Bool
+    /// A playlist entry's own id (one song can sit in a playlist twice): what removes or moves it.
+    public let playlistItemID: Int?
 
     public let media: [PlexMedia]
     public let markers: [PlexMarker]
@@ -187,7 +189,7 @@ public struct PlexMetadata: Decodable, Sendable, Identifiable, Hashable {
         case moods = "Mood", styles = "Style", formats = "Format", subformats = "Subformat"
         case parentYear, parentStudio, skipCount, ratingCount, similar = "Similar"
         case popularLeaves = "PopularLeaves", location = "Location", distance
-        case composite, playlistType, smart
+        case composite, playlistType, smart, playlistItemID
     }
 
     struct LeavesContainer: Decodable {
@@ -282,6 +284,7 @@ public struct PlexMetadata: Decodable, Sendable, Identifiable, Hashable {
         composite = try? c.decodeIfPresent(String.self, forKey: .composite)
         playlistType = try? c.decodeIfPresent(String.self, forKey: .playlistType)
         isSmart = ((try? c.decodeIfPresent(Bool.self, forKey: .smart)) ?? nil) ?? ((c.lenientInt(.smart) ?? 0) != 0)
+        playlistItemID = c.lenientInt(.playlistItemID)
     }
 
     public static func == (lhs: PlexMetadata, rhs: PlexMetadata) -> Bool {
