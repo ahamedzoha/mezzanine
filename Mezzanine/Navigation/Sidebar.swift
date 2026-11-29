@@ -256,6 +256,7 @@ struct Sidebar: View {
         case .albums: counts?.albums ?? 0
         case .songs: counts?.songs ?? 0
         case .playlists: counts?.playlists ?? 0
+        case .radio: 0
         }
     }
 

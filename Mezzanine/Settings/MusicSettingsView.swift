@@ -9,6 +9,7 @@ struct MusicSettingsView: View {
     @AppStorage("revealMusicEqualizer") private var revealEqualizer = false
     @AppStorage(LyricsService.lookupsKey) private var lyricsLookups = true
     @AppStorage(MusicMenuBar.settingKey) private var showsMenuBar = true
+    @AppStorage(MusicRadio.keepPlayingKey) private var keepPlayingSimilar = true
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -53,6 +54,10 @@ struct MusicSettingsView: View {
             }
             Picker("After a video", selection: $sound.afterVideo) {
                 ForEach(MusicSoundSettings.AfterVideo.allCases) { Text($0.label).tag($0) }
+            }
+            Toggle(isOn: $keepPlayingSimilar) {
+                Text("Keep playing similar music")
+                Text("When the queue ends, songs like the last ones play next.")
             }
         } header: {
             Text("Playback")

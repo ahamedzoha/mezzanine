@@ -363,6 +363,47 @@ struct AppShell: View {
                 print("MUSICAUTO closed"); fflush(stdout)
             }
         }
+        // -RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo
+        // starts a station muted; -RadioSkips <n> presses Next every 2 s (refills print `RADIO refill`);
+        // -MusicAutoClose <s> stops after. Prints `RADIOAUTO <n> <keys>` with the queue after each step.
+        if let spec = UserDefaults.standard.string(forKey: "RadioStart"), let radio = musicActions.radio {
+            try? await Task.sleep(for: .seconds(2))
+            music.volume = 0
+            let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+            let arg = parts.count > 1 ? parts[1] : ""
+            let station: RadioStation? = switch parts[0] {
+            case "library": .library
+            case "deepCuts": .deepCuts
+            case "years": .years(from: Int(arg) ?? 1990)
+            case "randomAlbum": .randomAlbum
+            case "artist": .artist(key: arg, name: "Test")
+            case "album": .album(key: arg, name: "Test")
+            case "track": .track(key: arg, name: "Test")
+            case "drift": .drift(seed: arg)
+            case "path": .path(from: String(arg.split(separator: "-").first ?? ""), to: String(arg.split(separator: "-").last ?? ""))
+            default: nil
+            }
+            func dump(_ step: Int) {
+                let q = music.queue
+                print("RADIOAUTO \(step) ctx=\(q.context?.title ?? "-") now=\(q.current?.ratingKey ?? "-") next=\(q.upNext.map(\.ratingKey).joined(separator: ",")) artists=\(([q.current].compactMap { $0 } + q.upNext).map { $0.artistKey ?? "?" }.joined(separator: ","))")
+                fflush(stdout)
+            }
+            if parts[0] == "echo" { radio.echoQueue() } else if let station { radio.start(station, title: "Test") }
+            try? await Task.sleep(for: .seconds(4))
+            dump(0)
+            let skips = UserDefaults.standard.integer(forKey: "RadioSkips")
+            for i in 0..<skips {
+                music.next()
+                try? await Task.sleep(for: .seconds(2))
+                dump(i + 1)
+            }
+            let close = UserDefaults.standard.integer(forKey: "MusicAutoClose")
+            if close > 0 {
+                try? await Task.sleep(for: .seconds(close))
+                await music.flushBeforeQuit()
+                print("MUSICAUTO closed"); fflush(stdout)
+            }
+        }
         // -MezzanineAutoplay <ratingKey> starts a title at launch (player tests).
         if let key = UserDefaults.standard.string(forKey: "MezzanineAutoplay"), let client = session.client,
            let item = try? await client.metadata(key) {
@@ -479,6 +520,7 @@ struct AppShell: View {
                     case .artists: MusicGridPage(section: section, slice: .artists, contentFocus: $contentFocused).id("\(key)|artists")
                     case .songs: SongsPage(section: section, contentFocus: $contentFocused).id("\(key)|songs")
                     case .playlists: MusicGridPage(section: section, slice: .playlists, contentFocus: $contentFocused).id("\(key)|playlists")
+                    case .radio: RadioPage(section: section, contentFocus: $contentFocused).id("\(key)|radio")
                     }
                 }
             case .slice(let key, let slice):

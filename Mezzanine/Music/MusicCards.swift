@@ -108,6 +108,7 @@ struct MusicContextMenu: View {
         Divider()
         Button("Play Next") { actions.playNext(item) }
         Button("Play Later") { actions.playLater(item) }
+        if MusicRadio.station(for: item) != nil { Button("Start Radio") { actions.startRadio(from: item) } }
         if item.kind == .album || item.kind == .track {
             Divider()
             Button("Go to Artist") { actions.goToArtist(of: item) }

@@ -23,11 +23,14 @@ public struct QueueContext: Sendable, Hashable, Codable {
     /// The album, playlist or artist behind it, when there is one.
     public var ratingKey: String?
     public var title: String
+    /// The radio station that fills the queue (`kind` is `.radio` or `.mix`); nil otherwise.
+    public var station: RadioStation?
 
-    public init(kind: Kind, ratingKey: String? = nil, title: String) {
+    public init(kind: Kind, ratingKey: String? = nil, title: String, station: RadioStation? = nil) {
         self.kind = kind
         self.ratingKey = ratingKey
         self.title = title
+        self.station = station
     }
 }
 
@@ -170,6 +173,21 @@ public struct MusicQueue: Sendable, Hashable, Codable {
         contextOrder += fresh
         remaining += fresh
         adoptIfEmpty()
+    }
+
+    /// The queue ran out: carry on as `context` with `tracks`, keeping history and the playing
+    /// song (keep playing similar, a path's end).
+    public mutating func continueAs(_ context: QueueContext, tracks: [QueuedTrack]) {
+        self.context = context
+        isShuffled = false
+        let fresh = tracks.map { track -> QueuedTrack in
+            var copy = track
+            copy.id = UUID()
+            return copy
+        }
+        contextOrder = fresh
+        remaining = fresh
+        if current == nil, !remaining.isEmpty { current = remaining.removeFirst() }
     }
 
     /// Removes an entry from the up-next lists (not the playing one).

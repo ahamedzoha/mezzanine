@@ -9,8 +9,9 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 `docs/ROADMAP.md`; the owner picks the order. **Music is in progress** (plan in
 `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`):
 M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, lyrics, menu-bar
-player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **Next: M4**
-(client-side radio), in a fresh session. See "Handoff: next session" below.
+player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **M4 (client-side
+radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). Next after its release: M5
+(organize), owner picks. See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -64,6 +65,46 @@ and the release, against about 8 h for M2; token use to be read from the usage p
   `PlexServerClient+Music` (`nearest`, `similar`, `computePath`, popular leaves, batched metadata).
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
+
+## 2026-11-29 — Music M4: client-side radio (released in 1.4.0)
+
+Built (solo Opus session, no agents): `/impeccable` round in-thread on an Operate surface (text
+and wireframe, no sketches; direction "Dial" chosen by the session, open to the owner's redirect;
+brief `.impeccable/surfaces/mezzanine-music-radio-swift.md`), then:
+- Kit: `Music/Radio.swift`: `RadioStation` (library, deepCuts, years, randomAlbum, artist, album,
+  track, drift, echo, path, continuation; rides in `QueueContext.station`, old saved queues load),
+  `RadioPlanner` (weighted pick, artist spacing 4 and album spacing 6 both soft, 150-song history
+  window, sonic distance cutoff, library and distance weights; batch 12, refill below 4),
+  `MusicQueue.needsRadioRefill` / `radioRecent` / `continueAs`. `LibraryIndex+Radio`: light
+  `RadioRow`s, year span, a year's songs, a random album, album track order, metadata by keys.
+- App: `MusicRadio` (stations from the index; artist radio = the artist plus `/similar` and
+  `/nearest` artists from the index; album radio = `/nearest` albums; track, Drift and "keep
+  playing similar" = track `/nearest`; Bridge = `computePath`; no sonic answer falls back to the
+  library near the last artist), `MusicSession` hooks (`refillHandler` after every queue change and
+  track start, `appendToContext`, `continueQueue`, `replaceUpNext`), `RadioPage` (stations, DJs,
+  Bridge), the Radio shelf on the root, `MusicSlice.radio`, Go ▸ Radio ⌃⌘O, Item ▸ Start Radio
+  ⌥⇧⌘R, Controls ▸ Radio (Start Radio from This Song, Drift, Echo Up Next), context menus,
+  Settings ▸ Music ▸ Keep playing similar music. End of Queue sleep now stops refills.
+- API facts (GET, 2026-11-29): track `/nearest` answers tracks with `distance` (0.17–0.2 for the
+  closest); album and artist `/nearest` answer albums and artists; artist `/similar` works, track
+  `/similar` is 404; `computePath` answers ~11 tracks starting with the start song, no distance.
+
+Checked: `swift test` 365 kit (20 new), 85 playback, 3 live-target; the app builds. Muted Debug
+runs with play reporting off (`ACTION music timeline` only, nothing sent): Whole Library queued 12,
+refilled 12 at 3 left after 8 skips, artists spaced; Seldom Played, Year by Year (1975), One Album
+(a single, then the next album), artist radio (own songs and similar artists mixed), track radio
+(13 from `/nearest`), Bridge (10 songs ending on the target) and "keep playing similar" after one
+song (switched to Similar Music, then refilled 12). Window captures of the Radio page and the Music
+root at 1440 × 900 (local). Found and fixed: the disabled Play Bridge was a faded lilac with
+unreadable words (now raised and quiet); disabled DJ tiles dimmed their reason (now only the covers
+dim); the Drift tile never showed its spinner.
+
+Not checked: listening by ear across refills (gapless/crossfade into refilled songs), Echo on a
+real queue, the Bridge song fields by keyboard, Full Keyboard Access and VoiceOver on the tiles, the
+sidebar Radio row on screen (below the fold in the capture), windows under 900 pt, a library with no
+sonic analysis (the fallback path ran only in code review). Known limits: Year by Year can repeat an
+artist inside a small year (spacing is soft); similar-artist answers are cached per run, not per
+server; radio uses the first music library.
 
 ## 2026-11-29 — Music M3: Now Playing room, lyrics, menu-bar player, sleep timer (released in 1.3.0)
 

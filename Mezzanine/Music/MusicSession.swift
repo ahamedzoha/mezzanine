@@ -85,6 +85,8 @@ final class MusicSession {
 
     @ObservationIgnored private weak var session: SessionStore?
     @ObservationIgnored weak var mediaFocus: MediaFocus?
+    /// Asked after every queue change whether radio should add songs (`MusicRadio`).
+    @ObservationIgnored var refillHandler: (() -> Void)?
     @ObservationIgnored private var sound: MusicSoundSettings?
 
     init() {}
@@ -128,11 +130,12 @@ final class MusicSession {
     }
 
     func play(tracks: [QueuedTrack], startAt index: Int = 0, contextTitle: String = "",
-              contextKind: QueueContext.Kind = .album, ratingKey: String? = nil, shuffled: Bool = false) {
+              contextKind: QueueContext.Kind = .album, ratingKey: String? = nil, shuffled: Bool = false,
+              station: RadioStation? = nil) {
         guard !tracks.isEmpty else { return }
         syncServerState()
         mediaFocus?.musicWillStart()
-        let context = QueueContext(kind: contextKind, ratingKey: ratingKey, title: contextTitle)
+        let context = QueueContext(kind: contextKind, ratingKey: ratingKey, title: contextTitle, station: station)
         queue.start(context: context, tracks: tracks, at: index, shuffled: shuffled)
         saveQueue()
         if let current = queue.current {
@@ -169,6 +172,28 @@ final class MusicSession {
         }
         prefetchUpcoming()
         Task { await prepareNextTrack() }
+    }
+
+    // MARK: Radio
+
+    /// A station's next songs, after what it queued before.
+    func appendToContext(_ tracks: [QueuedTrack]) {
+        guard !tracks.isEmpty else { return }
+        editQueue { $0.append(contextTracks: tracks) }
+    }
+
+    /// The queue ran out (or is about to): it carries on as `context`, the playing song kept.
+    func continueQueue(as context: QueueContext, tracks: [QueuedTrack]) {
+        guard !tracks.isEmpty else { return }
+        editQueue { $0.continueAs(context, tracks: tracks) }
+    }
+
+    /// Everything after the playing song becomes `tracks` (DJ Echo).
+    func replaceUpNext(with tracks: [QueuedTrack], context: QueueContext) {
+        editQueue { queue in
+            for track in queue.upNext { queue.remove(id: track.id) }
+            queue.continueAs(context, tracks: tracks)
+        }
     }
 
     // MARK: Up Next editing (the room)
@@ -786,6 +811,7 @@ final class MusicSession {
             publishNowPlaying()
             prefetchUpcoming()
             Task { await prepareNextTrack() }
+            refillHandler?()
         case .trackEnded(_, let ended):
             let activeReporter = reporter
             reporter = nil
@@ -888,5 +914,6 @@ final class MusicSession {
         guard let serverID = session?.currentServer?.clientIdentifier else { return }
         let userID = session?.account.map { String($0.id) } ?? "default"
         MusicQueueStore.save(queue, serverID: serverID, userID: userID)
+        refillHandler?()
     }
 }

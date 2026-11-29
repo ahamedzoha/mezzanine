@@ -42,6 +42,7 @@ struct MezzanineApp: App {
     @State private var musicSound: MusicSoundSettings
     @State private var mediaFocus = MediaFocus()
     @State private var musicActions = MusicActions()
+    @State private var musicRadio = MusicRadio()
     @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
     init() {
@@ -84,8 +85,11 @@ struct MezzanineApp: App {
                 .environment(musicSound)
                 .environment(mediaFocus)
                 .environment(musicActions)
+                .environment(musicRadio)
                 .task {
                     musicActions.configure(session: session, library: library, music: music, commands: commands)
+                    musicRadio.configure(session: session, library: library, music: music, commands: commands)
+                    musicActions.radio = musicRadio
                     playback.downloads = downloads
                     playback.mediaFocus = mediaFocus
                     mediaFocus.playback = playback

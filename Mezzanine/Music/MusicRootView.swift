@@ -16,6 +16,8 @@ struct MusicRootView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackCoordinator.self) private var playback
     @Environment(MusicActions.self) private var actions
+    @Environment(MusicRadio.self) private var radio
+    @State private var stations: [StationTileModel] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A row of the page: the two rows of the wall, then each Plex row.
@@ -53,6 +55,7 @@ struct MusicRootView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.l) {
                         header(width: geo.size.width)
+                        if !stations.isEmpty { StationShelf(title: "Radio", tiles: stations) }
                         ForEach(shelves) { shelf in
                             let row = rows.firstIndex { $0.id == shelf.id } ?? 0
                             MusicShelf(title: shelf.title, items: shelf.items, rowID: shelf.id,
@@ -89,7 +92,10 @@ struct MusicRootView: View {
         .navigationTitle(section.title)
         // The header beside the wall already says the facts: the toolbar keeps only the name.
         .navigationSubtitle("")
-        .task(id: "\(section.key)|\(library.lastSyncedAt?.timeIntervalSince1970 ?? 0)") { await load() }
+        .task(id: "\(section.key)|\(library.lastSyncedAt?.timeIntervalSince1970 ?? 0)") {
+            await load()
+            stations = await radio.tiles(for: MusicRadio.stations)
+        }
         .onChange(of: focusedItem, initial: true) { _, item in
             commands.hasFocusedTitle = item != nil
             commands.focusedItem = item

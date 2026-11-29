@@ -115,6 +115,10 @@ only on a track the owner picked. `-MusicCrossfade <s>` and `-MusicEQ <preset>` 
 `MEZZANINE_LIVE_AUDIO=1` opts into the live device tests (muted). Engine logs use the `MUSIC`, `GAP`,
 `XFADE` and `RATE` tags. Never switch on Match source sample rate in a test run: it changes the Mac's real output.
 
+Radio (M4): `-RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo`
+starts a station muted, `-RadioSkips <n>` presses Next every 2 s, with `-MusicAutoClose`; prints `RADIO start|refill|echo`
+and `RADIOAUTO <step> now= next= artists=`. Radio page: `-SidebarSelect "slice:radio:6"`.
+
 Sidebar and top bar: `-SidebarSelect "slice:unwatched:1"` (a `SidebarItem` storage key), `-ActivityOpen YES`, `-WindowSize 900x600`,
 `-QueueSeed "58528,57206"` (queues titles), `-SpotlightClear YES` (with `-SpotlightIndex YES`: takes a test's titles out),
 `-SidebarKeyScript "down,right,down"` (prints `SIDEBAR` with the selection after each key),

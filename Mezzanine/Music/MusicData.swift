@@ -21,7 +21,7 @@ extension LibraryQuery.Sort {
 
 /// The Music library's pages in the sidebar, under the library row.
 enum MusicSlice: String, CaseIterable, Hashable {
-    case artists, albums, songs, playlists
+    case artists, albums, songs, playlists, radio
 
     var label: String {
         switch self {
@@ -29,6 +29,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .albums: "Albums"
         case .songs: "Songs"
         case .playlists: "Playlists"
+        case .radio: "Radio"
         }
     }
 
@@ -38,6 +39,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .albums: "opticaldisc"
         case .songs: "music.note"
         case .playlists: "music.note.list"
+        case .radio: "dot.radiowaves.left.and.right"
         }
     }
 
@@ -47,7 +49,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: [.title, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .albums: [.title, .artist, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .songs: [.title, .artist, .album, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
-        case .playlists: []
+        case .playlists, .radio: []
         }
     }
 
@@ -56,7 +58,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: "artist"
         case .albums: "album"
         case .songs: "track"
-        case .playlists: nil
+        case .playlists, .radio: nil
         }
     }
 }
@@ -243,6 +245,8 @@ final class MusicActions {
     @ObservationIgnored private weak var library: LibraryStore?
     @ObservationIgnored private weak var music: MusicSession?
     @ObservationIgnored private weak var commands: AppCommandCenter?
+    /// Radio, for the menus (set by the app).
+    @ObservationIgnored weak var radio: MusicRadio?
 
     func configure(session: SessionStore, library: LibraryStore, music: MusicSession, commands: AppCommandCenter) {
         self.session = session
@@ -353,6 +357,14 @@ final class MusicActions {
             AccessibilityNotification.Announcement(later ? "Added to Up Next" : "Added to Play Next").post()
         }
     }
+
+    /// Start Radio: on an artist, album or song; with none given, on the playing song.
+    func startRadio(from item: PlexMetadata?) {
+        if let item, MusicRadio.station(for: item) != nil { radio?.startRadio(from: item) } else { radio?.startRadioFromPlaying() }
+    }
+
+    func startDrift() { radio?.startDriftFromPlaying() }
+    func startEcho() { radio?.echoQueue() }
 
     func goToArtist(of item: PlexMetadata) {
         let key = item.kind == .artist ? item.ratingKey : item.kind == .album ? item.parentRatingKey : item.grandparentRatingKey

@@ -16,6 +16,7 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
     case toggleEqualizer, compareEqualizer, equalizerSettings, toggleCrossfade
     // The Item menu on Music pages, and Now Playing.
     case nowPlaying, lyrics, upNext, playNext, playLater, shufflePlay, goToArtist, goToAlbum
+    case startRadio, drift, echo
 
     var id: String { rawValue }
 
@@ -48,6 +49,9 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .shufflePlay: "Play Shuffled"
         case .goToArtist: "Go to Artist"
         case .goToAlbum: "Go to Album"
+        case .startRadio: "Start Radio"
+        case .drift: "Drift"
+        case .echo: "Echo Up Next"
         }
     }
 
@@ -63,7 +67,8 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .playPause, .nextTrack, .previousTrack, .skipBack, .skipForward, .volumeUp, .volumeDown, .shuffle, .repeatMode, .nowPlaying, .lyrics, .upNext: .playback
         case .rate5, .rate4, .rate3, .rate2, .rate1, .rate0: .rating
         case .toggleEqualizer, .compareEqualizer, .equalizerSettings, .toggleCrossfade: .sound
-        case .playNext, .playLater, .shufflePlay, .goToArtist, .goToAlbum: .item
+        case .playNext, .playLater, .shufflePlay, .goToArtist, .goToAlbum, .startRadio: .item
+        case .drift, .echo: .playback
         }
     }
 
@@ -98,6 +103,9 @@ enum MusicKey: String, CaseIterable, Identifiable, Codable, Sendable {
         case .shufflePlay: [.char("S", option: true, command: true)]
         case .goToArtist: [.char("A", command: true)]
         case .goToAlbum: [.char("B", command: true)]
+        // ⌥⌘R is Repeat; with ⇧ it starts radio. The DJs have no key until one is given.
+        case .startRadio: [.char("R", option: true, command: true)]
+        case .drift, .echo: []
         }
     }
 }

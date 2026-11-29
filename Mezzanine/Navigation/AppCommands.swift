@@ -414,6 +414,10 @@ struct MezzanineCommands: Commands {
             .keyboardShortcut(live ? keys.menuShortcut(.playNext) : nil)
         Button("Play Later") { musicActions.playLater(item) }
             .keyboardShortcut(live ? keys.menuShortcut(.playLater) : nil)
+        if MusicRadio.station(for: item) != nil {
+            Button("Start Radio") { musicActions.startRadio(from: item) }
+                .keyboardShortcut(live ? keys.menuShortcut(.startRadio) : nil)
+        }
         if item.kind != .artist && item.kind != .playlist {
             Divider()
             Button("Go to Artist") { musicActions.goToArtist(of: item) }
@@ -674,6 +678,7 @@ struct MezzanineCommands: Commands {
                 musicPage("Albums", .albums, "b", in: library)
                 musicPage("Songs", .songs, "t", in: library)
                 musicPage("Playlists", .playlists, "p", in: library)
+                musicPage("Radio", .radio, "o", in: library)
             }
         }
         CommandMenu("Item") {
@@ -874,6 +879,19 @@ struct MezzanineCommands: Commands {
             Toggle("History", isOn: Binding(get: { music.isRoomShown && music.roomPanel == .history },
                                            set: { _ in musicActions.togglePanel(.history) }))
                 .disabled(!musicActive)
+            Divider()
+            Menu("Radio") {
+                // With a song, album or artist in hand, the Item menu's Start Radio has the key.
+                Button("Start Radio from This Song") { musicActions.startRadio(from: nil) }
+                    .keyboardShortcut(shortcutsActive && center.focusedItem.flatMap(MusicRadio.station(for:)) == nil
+                                      ? musicShortcuts.menuShortcut(.startRadio) : nil)
+                Button("Drift") { musicActions.startDrift() }
+                    .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.drift) : nil)
+                Button("Echo Up Next") { musicActions.startEcho() }
+                    .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.echo) : nil)
+                    .disabled(music.queue.upNext.isEmpty)
+            }
+            .disabled(!musicActive)
         }
     }
 }
