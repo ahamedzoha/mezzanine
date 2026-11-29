@@ -10,8 +10,8 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`):
 M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, lyrics, menu-bar
 player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **M4 (client-side
-radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). Next after its release: M5
-(organize), owner picks. See "Handoff: next session" below.
+radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). **M5 (organize) built 2026-11-29, not yet released**, with
+the owner's Space and seek-bar fixes. See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -29,6 +29,19 @@ radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). Next after its release: M5
   owner). Reported subagent tokens: engine 661k (84 min), its fix pass 826k (37 min), Settings UI
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
+
+### Waiting on the owner after M5 (built, not released)
+
+- Release when the owner says (`CHANGELOG.md` needs a `## 1.5.0` section first).
+- Not run against the server: real playlist writes (create, add, remove, move, undo). Every test ran
+  under `-MezzanineNoActivity` (prints `ACTION playlist …`). First real check: a throwaway playlist the
+  owner names, then remove it from Plex by hand (Mezzanine never deletes playlists).
+- To try: Space while hovering anything (pauses/resumes only); the bar's seek track by pointer; the
+  Filter menu on Albums/Artists/Songs; Versions on an album (Random Access Memories has a stray copy);
+  Add to Playlist; editing a playlist by keys and drag; Smart Mixes; Spotlight for an artist or album;
+  Shortcuts ▸ Play Music / Start Radio / Play Whole Library Radio.
+- Not driven: VoiceOver and Full Keyboard Access on the new controls; Space by a real key press
+  (the logic is page handlers plus one shell fallback); Siri phrases.
 
 ### Waiting on the owner after 1.4.0 (M4 radio)
 
@@ -74,6 +87,37 @@ and the release, against about 8 h for M2; token use to be read from the usage p
   `PlexServerClient+Music` (`nearest`, `similar`, `computePath`, popular leaves, batched metadata).
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
+
+## 2026-11-29 — Music M5: organize (built, not released) + owner's two UX fixes
+
+Owner's fixes first (commit 993e18e):
+- Space pauses or resumes whatever music is loaded, on every page (films' too), wherever the pointer
+  is; only with nothing loaded does it start the keyboard's or a click's choice, else the page's item
+  (`MusicActions.space`, `View.onSpace` in MusicKeys.swift, a fallback on the split view). Hovering
+  a card previews it and lets go on exit; Return and ⌘↩ act on the keyboard's selection only.
+- Now Playing bar: inset seek track, 5 pt with a knob while the pointer is on the bar, a 24 pt seek
+  strip with the time under the pointer (`-MusicBarHover <fraction>`).
+
+M5 (solo Opus, no agents, sequential; in-thread `/impeccable` decision: reuse the film library's
+Filter menu and chips rather than a new facet bar):
+- Filters (6d3b6b6): `LibraryQuery` country, label, quality tier, plays; `LibraryIndex.musicFacets`;
+  `MusicFilters`/`MusicFilterMenu`; `FilterChipRow` shared with film libraries.
+- Album versions (9034854): `AlbumVersions` (TrackIdentity titles, per artist), Group Album Versions,
+  the album page's Versions menu.
+- Playlist editing (7b44aee): kit create/add/remove/move by `playlistItemID`; `PlaylistEditor`,
+  Add to Playlist, New Playlist prompt, ⌫ / ⌥↑⌥↓ / drag / ⌘Z on the playlist page.
+- Smart Mixes (12d5e61): music `SmartCondition`s, the sheet's mix mode, `SmartMixStore` (local),
+  the Smart Mixes row on Playlists.
+- Spotlight and Shortcuts (01fbd2b): artists and albums in Spotlight (1,675 items on the owner's
+  server), `resolveItem` routing, Play Music / Start Radio / Play Whole Library Radio intents.
+
+Checked: kit tests 468 pass (new: MusicFacetTests, AlbumVersionsTests, PlaylistEditTests,
+SmartMixTests); captures of the bar on hover, filtered Albums (87 hi-res never-played), an album's
+Versions, the Smart Mixes row and sheet (178 matching songs); `-PlaylistEdits` dry run printed the
+right move (`after 1445`) and remove; Spotlight wrote 1,675 items and `-SpotlightClear` removed them.
+HIG pass in-thread: removal of a Smart Mix made undoable; everything else reuses existing patterns.
+Differs from the plan: playlists aren't in Spotlight (they aren't indexed); Smart Mixes live on the
+Mac, not as Plex smart playlists.
 
 ## 2026-11-29 — Music M4: client-side radio (released in 1.4.0)
 

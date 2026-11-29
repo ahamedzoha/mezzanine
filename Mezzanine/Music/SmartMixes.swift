@@ -57,6 +57,7 @@ struct SmartMixShelf: View {
 
     @Environment(MusicActions.self) private var actions
     @Environment(LibraryStore.self) private var library
+    @Environment(\.undoManager) private var undoManager
     @State private var editing: ShelfSpec?
     @State private var making = false
 
@@ -78,7 +79,7 @@ struct SmartMixShelf: View {
                                 Button("Play Shuffled") { play(mix, shuffled: true) }
                                 Divider()
                                 Button("Edit Smart Mix…") { editing = mix }
-                                Button("Remove Smart Mix", role: .destructive) { store.remove(mix) }
+                                Button("Remove Smart Mix", role: .destructive) { remove(mix) }
                             }
                             .accessibilityAction(named: "Play Shuffled") { play(mix, shuffled: true) }
                             .accessibilityAction(named: "Edit") { editing = mix }
@@ -109,6 +110,15 @@ struct SmartMixShelf: View {
 
     private func sheet(_ mix: ShelfSpec?) -> some View {
         SmartShelfSheet(existing: mix, scope: section.key, sections: [section], isMix: true) { store.save($0) }
+    }
+
+    /// Removing is undoable (⌘Z), so it asks nothing first.
+    private func remove(_ mix: ShelfSpec) {
+        let store = store
+        store.remove(mix)
+        undoManager?.registerUndo(withTarget: store) { $0.save(mix) }
+        undoManager?.setActionName("Remove Smart Mix")
+        AccessibilityNotification.Announcement("Removed \(SmartMixStore.title(mix))").post()
     }
 
     private func play(_ mix: ShelfSpec, shuffled: Bool) {
