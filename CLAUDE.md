@@ -110,7 +110,8 @@ defaults and Keychain item), so test runs never change the installed app's setti
 Music: `-MusicBarHover 0.6` (the bar drawn as if the pointer rested on its seek strip) `-MusicFilter "quality=hiRes,plays=never,genre=Rock"`
 (Albums/Artists/Songs open filtered) `-MusicOpen album:<k>|artist:<k>|playlist:<k>` `-PlaylistEdits "move:0:2,remove:1"` (edits on the open
 playlist; under `-MezzanineNoActivity` they print `ACTION playlist …` and send nothing; never run without it on a playlist the owner didn't pick)
-`-MixSeed <section>` (one Smart Mix, Debug container only) `-SheetPreviewKind mix`.
+`-MixSeed <section>` (one Smart Mix, Debug container only) `-SheetPreviewKind mix` `-NewSmartMix YES` (the real sheet on Playlists;
+check sheets this way too: the preview window is wider than a sheet and hides clipping).
 `-MusicAutoplay <trackKey[,trackKey]>` (engine volume 0) `-MusicAutoSeek 70,100` (seeks 11 s apart; the
 10 s heartbeat reports them) `-MusicAutoNext YES` `-MusicAutoClose <s>` (stops that long after the last seek). Under
 `-MezzanineNoActivity YES` it prints `ACTION music timeline …`; without it, it counts a play on Plex (a track counts

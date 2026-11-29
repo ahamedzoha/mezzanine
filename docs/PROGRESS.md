@@ -33,6 +33,9 @@ seek-bar fixes (release run 46235843650, DMG on both repos, appcast has 1.5.0). 
 
 ### Next: M6, then waiting on the owner after 1.5.0 (M5)
 
+- **For the next release's CHANGELOG:** "Fixed: the New Smart Mix sheet was cut off on the left"
+  (its cover row was wider than the sheet; now 8 covers, clipped; owner checked it on the Debug build).
+  DEBUG `-NewSmartMix YES` opens the sheet on the Playlists page (`-SidebarSelect "slice:playlists:<section>"`).
 - M6 (ROADMAP ▸ Music): services framework (Settings ▸ Services, Keychain, health checks) and
   ListenBrainz / Last.fm scrobbling. Owner starts it in a fresh session.
 - Not run against the server: real playlist writes (create, add, remove, move, undo). Every test ran

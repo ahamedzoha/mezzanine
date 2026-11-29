@@ -106,6 +106,14 @@ struct SmartMixShelf: View {
         }
         .sheet(item: $editing) { mix in sheet(mix) }
         .sheet(isPresented: $making) { sheet(nil) }
+        #if DEBUG
+        // -NewSmartMix YES: the sheet opens on the page, as a click on New Smart Mix would.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "NewSmartMix") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            making = true
+        }
+        #endif
     }
 
     private func sheet(_ mix: ShelfSpec?) -> some View {

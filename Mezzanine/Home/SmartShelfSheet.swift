@@ -132,7 +132,8 @@ struct SmartShelfSheet: View {
                     .accessibilityLabel(count == 1 ? "1 \(noun.one) matches" : "\(count) \(noun.many) match")
                     .accessibilityAddTraits(.updatesFrequently)
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(preview, id: \.ratingKey) { item in
+                    // As many as fit the sheet's width: a wider row would widen the sheet and cut it off.
+                    ForEach(preview.prefix(isMix ? 8 : 10), id: \.ratingKey) { item in
                         RemoteImage(url: session.posterURL(isMix ? item.posterPath : library.posterPath(for: item), pixelWidth: 128), pixelWidth: 128)
                             .frame(width: isMix ? 64 : 52, height: isMix ? 64 : 78)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -144,6 +145,8 @@ struct SmartShelfSheet: View {
                             .frame(height: 78, alignment: .leading)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
                 .accessibilityHidden(true)
             }
 
