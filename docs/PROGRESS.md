@@ -37,7 +37,7 @@ the owner's Space and seek-bar fixes. See "Handoff: next session" below.
   under `-MezzanineNoActivity` (prints `ACTION playlist …`). First real check: a throwaway playlist the
   owner names, then remove it from Plex by hand (Mezzanine never deletes playlists).
 - To try: Space while hovering anything (pauses/resumes only); the bar's seek track by pointer; the
-  Filter menu on Albums/Artists/Songs; Versions on an album (Random Access Memories has a stray copy);
+  Filter menu on Albums/Artists/Songs; Versions on an album with a stray copy;
   Add to Playlist; editing a playlist by keys and drag; Smart Mixes; Spotlight for an artist or album;
   Shortcuts ▸ Play Music / Start Radio / Play Whole Library Radio.
 - Not driven: VoiceOver and Full Keyboard Access on the new controls; Space by a real key press
@@ -108,13 +108,12 @@ Filter menu and chips rather than a new facet bar):
   Add to Playlist, New Playlist prompt, ⌫ / ⌥↑⌥↓ / drag / ⌘Z on the playlist page.
 - Smart Mixes (12d5e61): music `SmartCondition`s, the sheet's mix mode, `SmartMixStore` (local),
   the Smart Mixes row on Playlists.
-- Spotlight and Shortcuts (01fbd2b): artists and albums in Spotlight (1,675 items on the owner's
-  server), `resolveItem` routing, Play Music / Start Radio / Play Whole Library Radio intents.
+- Spotlight and Shortcuts (01fbd2b): artists and albums in Spotlight, `resolveItem` routing, Play Music / Start Radio / Play Whole Library Radio intents.
 
 Checked: kit tests 468 pass (new: MusicFacetTests, AlbumVersionsTests, PlaylistEditTests,
-SmartMixTests); captures of the bar on hover, filtered Albums (87 hi-res never-played), an album's
-Versions, the Smart Mixes row and sheet (178 matching songs); `-PlaylistEdits` dry run printed the
-right move (`after 1445`) and remove; Spotlight wrote 1,675 items and `-SpotlightClear` removed them.
+SmartMixTests); captures of the bar on hover, filtered Albums (hi-res, never played), an album's
+Versions, the Smart Mixes row and sheet (live song count); `-PlaylistEdits` dry run printed the
+right move and remove; Spotlight wrote films, shows, artists and albums, and `-SpotlightClear` removed them.
 HIG pass in-thread: removal of a Smart Mix made undoable; everything else reuses existing patterns.
 Differs from the plan: playlists aren't in Spotlight (they aren't indexed); Smart Mixes live on the
 Mac, not as Plex smart playlists.
