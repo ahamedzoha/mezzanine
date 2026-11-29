@@ -32,6 +32,18 @@ owner's pick. See "Handoff: next session" below.
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
+### 1.6.1 (2026-11-29): self-measured loudness and Boost
+
+- Owner heard Bad Dreams (added today) far louder than Mr. Know It All: Plex had no loudness for it
+  yet (analysis runs in nightly maintenance; 5 of the 60 newest songs had none), so it got 0 dB
+  against −11.5 dB. Kit `LoudnessMeter` (BS.1770 with Accelerate) + `LoudnessStore`; the session
+  measures unanalyzed songs from the cached file before play (0.2–0.9 s), matching Plex within
+  0.02 LU on a 44.1 kHz FLAC, an MP3 and a 96 kHz FLAC. Streamed new songs (no file) take the
+  median gain of measured queue neighbours (never above 0).
+- `MasterBoost` (Settings ▸ Sound ▸ Boost, 0…+12 dB, music / films / both): music adds it after
+  leveling (limiter engages above 0 dB), films multiply it into the output's volume (not on
+  receiver/AirPods). Owner checked both on the Debug build.
+
 ### M6 shipped in 1.6.0 (2026-11-29; release run 46239940708, DMG on both repos, appcast has 1.6.0)
 
 Built (solo Opus, no agents; in-thread design call: Settings ▸ Services reuses the subtitle-source

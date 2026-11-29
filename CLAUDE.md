@@ -129,6 +129,11 @@ logs instead of sending; `-ScrobbleTrace YES` prints `SCROBBLE` decisions. Captu
 `-ServicesSheet listenBrainz|lastFM`. Submissions are public history: never send a real listen without a throwaway account
 or the owner's go-ahead.
 
+Loudness: songs Plex hasn't analyzed are measured from the cached file (`LoudnessMeter`, BS.1770; kept in
+`Loudness-<server>.json` next to the track cache; Debug prints `MUSIC LEVEL …` and the start gain). Compare with Plex:
+`MEZZANINE_LOUDNESS_DIR=<dir of files> swift test -c release --filter LoudnessLiveCheck`. Boost (Settings ▸ Sound):
+`-MasterBoost <dB>` for one run.
+
 Radio (M4): `-RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo`
 starts a station muted, `-RadioSkips <n>` presses Next every 2 s, with `-MusicAutoClose`; prints `RADIO start|refill|echo`
 and `RADIOAUTO <step> now= next= artists=`. Radio page: `-SidebarSelect "slice:radio:6"`.

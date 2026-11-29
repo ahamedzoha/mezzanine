@@ -62,6 +62,10 @@ final class MusicSession {
     @ObservationIgnored private var engine: MusicEngine?
     @ObservationIgnored private var cache: TrackCache?
     @ObservationIgnored private var cacheServerID: String?
+    /// Loudness Mezzanine measured itself, for songs Plex hasn't analyzed yet (it does so only
+    /// in its nightly maintenance, so new songs would otherwise play un-leveled).
+    @ObservationIgnored private var loudnessStore: LoudnessStore?
+    @ObservationIgnored private var measuredLoudness: [String: TrackLoudness] = [:]
     @ObservationIgnored private let nowPlaying = NowPlayingPublisher()
     @ObservationIgnored private var reporter: MusicActivityReporter?
     @ObservationIgnored private var positionTask: Task<Void, Never>?
@@ -88,6 +92,10 @@ final class MusicSession {
     /// Asked after every queue change whether radio should add songs (`MusicRadio`).
     @ObservationIgnored var refillHandler: (() -> Void)?
     @ObservationIgnored private var sound: MusicSoundSettings?
+    /// Settings ▸ Sound ▸ Boost, added after leveling.
+    @ObservationIgnored var boost: MasterBoost? {
+        didSet { boost?.onMusicChange = { [weak self] in self?.boostChanged() } }
+    }
     /// The profile's scrobblers (Settings ▸ Services); nil or empty sends nothing.
     @ObservationIgnored var scrobbles: ScrobbleCenter?
 
@@ -110,6 +118,9 @@ final class MusicSession {
             let bundle = Bundle.main.bundleIdentifier ?? "com.mezzanine.mac"
             if let dir = try? TrackCache.defaultDirectory(bundleID: bundle, serverID: serverID) {
                 cache = TrackCache(directory: dir)
+                loudnessStore = LoudnessStore(file: dir.deletingLastPathComponent()
+                    .appendingPathComponent("Loudness-\(serverID).json"))
+                measuredLoudness = [:]
             }
             let userID = session?.account.map { String($0.id) } ?? "default"
             if let saved = MusicQueueStore.load(serverID: serverID, userID: userID), queue.isEmpty {
@@ -543,7 +554,49 @@ final class MusicSession {
     }
 
     private func gain(for track: QueuedTrack, inAlbumOrder: Bool) -> Double {
-        LoudnessPlan(mode: sound?.loudnessMode ?? .auto).gain(for: track.loudness, inAlbumOrder: inAlbumOrder).gainDB
+        let leveled = LoudnessPlan(mode: sound?.loudnessMode ?? .auto).gain(for: loudness(of: track), inAlbumOrder: inAlbumOrder).gainDB
+        // The boost comes after the peak guard so every song rises by the same amount; the
+        // engine's limiter takes over whenever the total is above 0 dB.
+        return min(leveled + (boost?.musicDB ?? 0), 12)
+    }
+
+    /// The boost moved: the playing song changes now, the next one is planned again.
+    private func boostChanged() {
+        guard let engine else { return }
+        if let current = queue.current, engine.current?.track.id == engineEntryID {
+            engine.updateCurrentGain(gain(for: current, inAlbumOrder: queue.currentPlaysInAlbumOrder))
+        }
+        Task { await prepareNextTrack() }
+    }
+
+    /// Plex's numbers, else Mezzanine's own measurement of the file, else (a new song that
+    /// streams, so there is no file to measure) the median gain of the measured songs around it
+    /// in the queue: an un-leveled song next to leveled ones is about 10 dB too loud here.
+    private func loudness(of track: QueuedTrack) -> TrackLoudness {
+        if track.loudness.isMeasured { return track.loudness }
+        if let measured = measuredLoudness[track.ratingKey] { return measured }
+        let gains = (queue.history.suffix(10) + queue.upNext.prefix(10)).compactMap { loudness(ofKnown: $0)?.gain }.sorted()
+        guard !gains.isEmpty else { return track.loudness }
+        // No peak: the estimate never raises a song past its own level by much.
+        return TrackLoudness(gain: min(gains[gains.count / 2], 0))
+    }
+
+    private func loudness(ofKnown track: QueuedTrack) -> TrackLoudness? {
+        track.loudness.isMeasured ? track.loudness : measuredLoudness[track.ratingKey]
+    }
+
+    /// Measures a song Plex hasn't analyzed from its downloaded file (once; kept on disk).
+    private func measureIfNeeded(_ track: QueuedTrack, fileURL: URL?) async {
+        guard sound?.loudnessMode != .off, !track.loudness.isMeasured, measuredLoudness[track.ratingKey] == nil,
+              let fileURL, let partID = track.partID, let loudnessStore else { return }
+        let began = ContinuousClock.now
+        guard let measured = await loudnessStore.measurement(partID: partID, fileURL: fileURL) else {
+            log("LEVEL \(track.ratingKey) couldn't measure")
+            return
+        }
+        let result = measured.trackLoudness
+        measuredLoudness[track.ratingKey] = result
+        log("LEVEL \(track.ratingKey) measured \(measured.loudness.map { String(format: "%.1f", $0) } ?? "silence") LUFS gain \(result.gain.map { String(format: "%.1f", $0) } ?? "-") dB in \(ContinuousClock.now - began)")
     }
 
     private func reportSong() {
@@ -689,8 +742,10 @@ final class MusicSession {
             }
         }
 
+        await measureIfNeeded(track, fileURL: fileURL)
+        let gainDB = gain(for: track, inAlbumOrder: queue.currentPlaysInAlbumOrder)
         if someoneWaits {
-            log("start \(track.ratingKey) \(route.rawValue) cached=\(wasCached) ready after \(ContinuousClock.now - began)")
+            log("start \(track.ratingKey) \(route.rawValue) cached=\(wasCached) ready after \(ContinuousClock.now - began) gain \(String(format: "%.1f", gainDB)) dB")
         }
         return MusicTrackRequest(
             track: track,
@@ -698,7 +753,7 @@ final class MusicSession {
             fileURL: fileURL,
             streamURL: streamURL,
             headers: client.requestHeaders,
-            gainDB: gain(for: track, inAlbumOrder: queue.currentPlaysInAlbumOrder)
+            gainDB: gainDB
         )
     }
 

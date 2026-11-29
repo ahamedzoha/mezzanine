@@ -19,6 +19,14 @@ final class SoundSettings {
 
     let route: AudioRouteMonitor
     private let player: MezzaninePlayer
+    /// Settings ▸ Sound ▸ Boost, multiplied into the volume (not on outputs that get the
+    /// original sound: a receiver or AirPods).
+    @ObservationIgnored var boost: MasterBoost? {
+        didSet {
+            boost?.onFilmChange = { [weak self] in self?.apply() }
+            apply()
+        }
+    }
     private var setups: [String: DeviceSetup]
     private static let storeKey = "soundSetups.v1"
 
@@ -77,7 +85,8 @@ final class SoundSettings {
         let setup = current
         AppLog.sound.info("\(setup.kind.rawValue, privacy: .public) \(Int(setup.volumePercent)) %")
         player.audioProfile = setup.profile
-        player.volume = VolumeLevel(percent: setup.volumePercent)
+        let passthrough = setup.kind == .hdmi || setup.kind == .airPods
+        player.volume = VolumeLevel(percent: setup.volumePercent * (passthrough ? 1 : boost?.filmFactor ?? 1))
     }
 
     private func observeRoute() {

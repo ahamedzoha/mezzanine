@@ -3,6 +3,14 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.6.1 — 2026-11-29
+
+- **New songs are leveled right away.** Plex measures a song's loudness only in its nightly
+  maintenance, so a just-added song played much louder than the rest. Mezzanine now measures
+  such songs itself (the same way Plex does) before they play.
+- **Boost** in Settings ▸ Sound: up to +12 dB more for music, films or both. Songs still match
+  each other, and a limiter keeps peaks from clipping.
+
 ## 1.6.0 — 2026-11-29
 
 - **Scrobbling.** New Settings ▸ Services: add ListenBrainz (your user token, or the address of

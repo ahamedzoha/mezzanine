@@ -14,6 +14,7 @@ struct SettingsView: View {
     @Environment(AppUpdater.self) private var updater
     @Environment(RemoteControl.self) private var remote
     @Environment(AppCommandCenter.self) private var commands
+    @Environment(MasterBoost.self) private var boost
     @State private var confirmSignOut = false
     @AppStorage("settingsTab") private var tab = "account"
 
@@ -143,6 +144,7 @@ struct SettingsView: View {
             }
             Tab("Sound", systemImage: "speaker.wave.2", value: "sound") {
                 Form {
+                    boostSection
                     Section {
                         LabeledContent("Output", value: sound.deviceName)
                         Picker("This output is", selection: Binding(get: { sound.current.kind }, set: { sound.setKind($0) })) {
@@ -289,6 +291,30 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Settings ▸ Sound ▸ Boost: one extra gain for music, films or both.
+    private var boostSection: some View {
+        @Bindable var boost = boost
+        return Section {
+            LabeledContent("Amount") {
+                HStack {
+                    Slider(value: $boost.db, in: 0...MasterBoost.maximumDB, step: 1)
+                        .frame(width: 200)
+                        .accessibilityLabel("Boost")
+                        .accessibilityValue(boost.db == 0 ? "Off" : "plus \(Int(boost.db)) decibels")
+                    Text(boost.db == 0 ? "Off" : "+\(Int(boost.db)) dB").monospacedDigit().frame(width: 52, alignment: .trailing)
+                }
+            }
+            Picker("Applies to", selection: $boost.scope) {
+                ForEach(MasterBoost.Scope.allCases) { Text($0.label).tag($0) }
+            }
+            .disabled(boost.db == 0)
+        } header: {
+            Text("Boost")
+        } footer: {
+            Text("Makes everything louder than its normal level, on every output. Volume leveling still evens out songs; a limiter keeps peaks from clipping. Films on a receiver or AirPods get the original sound, without boost.")
+        }
     }
 
     /// The device plays the original sound (receiver decodes it, AirPods keep spatial audio).

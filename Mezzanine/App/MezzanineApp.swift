@@ -44,6 +44,7 @@ struct MezzanineApp: App {
     @State private var musicActions = MusicActions()
     @State private var musicRadio = MusicRadio()
     @State private var services = ServiceRegistry()
+    @State private var boost = MasterBoost()
     @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
     init() {
@@ -99,6 +100,8 @@ struct MezzanineApp: App {
                     mediaFocus.sound = musicSound
                     music.configure(session: session, mediaFocus: mediaFocus, sound: musicSound)
                     music.scrobbles = services.scrobbles
+                    music.boost = boost
+                    sound.boost = boost
                     services.start(session: session)
                     diagnostics.start(session: session, library: library, playback: playback, sound: sound)
                     #if DEBUG
@@ -163,6 +166,7 @@ struct MezzanineApp: App {
                 .environment(musicSound)
                 .environment(commands)
                 .environment(services)
+                .environment(boost)
         }
 
         // The menu-bar mini player: while music is queued and Settings ▸ Music allows it.
