@@ -1,6 +1,6 @@
 # Progress
 
-## Where things stand (2026-11-29: 1.3.0 released, Music M3 shipped)
+## Where things stand (2026-11-29: 1.5.0 released, Music M5 shipped)
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome
@@ -10,8 +10,9 @@ Ship with `Scripts/release.sh <x.y.z>` (CLAUDE.md ▸ Releases and updates). Nex
 `~/.claude/plans/let-s-make-a-plan-kind-seahorse-of-5ad056f4-2273-4581-b78a-320a2ea6c15c.md`):
 M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, lyrics, menu-bar
 player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **M4 (client-side
-radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). **M5 (organize) built 2026-11-29, not yet released**, with
-the owner's Space and seek-bar fixes. See "Handoff: next session" below.
+radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). **M5 (organize) in 1.5.0**, with the owner's Space and
+seek-bar fixes (release run 46235843650, DMG on both repos, appcast has 1.5.0). Next: **M6**
+(services framework and ListenBrainz / Last.fm scrobbling). See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -30,9 +31,10 @@ the owner's Space and seek-bar fixes. See "Handoff: next session" below.
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### Waiting on the owner after M5 (built, not released)
+### Next: M6, then waiting on the owner after 1.5.0 (M5)
 
-- Release when the owner says (`CHANGELOG.md` needs a `## 1.5.0` section first).
+- M6 (ROADMAP ▸ Music): services framework (Settings ▸ Services, Keychain, health checks) and
+  ListenBrainz / Last.fm scrobbling. Owner starts it in a fresh session.
 - Not run against the server: real playlist writes (create, add, remove, move, undo). Every test ran
   under `-MezzanineNoActivity` (prints `ACTION playlist …`). First real check: a throwaway playlist the
   owner names, then remove it from Plex by hand (Mezzanine never deletes playlists).
@@ -42,6 +44,8 @@ the owner's Space and seek-bar fixes. See "Handoff: next session" below.
   Shortcuts ▸ Play Music / Start Radio / Play Whole Library Radio.
 - Not driven: VoiceOver and Full Keyboard Access on the new controls; Space by a real key press
   (the logic is page handlers plus one shell fallback); Siri phrases.
+- Trial result (M5 + the two fixes, solo Opus, no agents): about 45 min of building, plus about
+  20 min of release CI.
 
 ### Waiting on the owner after 1.4.0 (M4 radio)
 
@@ -88,7 +92,7 @@ and the release, against about 8 h for M2; token use to be read from the usage p
   New: a pure, tested `RadioPlanner` in the kit (artist separation, history window, distance
   thresholds). Crossfade and leveling already work for any queue.
 
-## 2026-11-29 — Music M5: organize (built, not released) + owner's two UX fixes
+## 2026-11-29 — Music M5: organize (released in 1.5.0) + owner's two UX fixes
 
 Owner's fixes first (commit 993e18e):
 - Space pauses or resumes whatever music is loaded, on every page (films' too), wherever the pointer
