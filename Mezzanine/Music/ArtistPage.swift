@@ -30,6 +30,9 @@ struct ArtistPage: View {
     @State private var keyboardMoved = false
     /// The focus only follows the pointer resting on a card: Return and Space leave it alone.
     @State private var pointerFocus = false
+    /// Album versions another edition stands in for (while versions are grouped).
+    @State private var hiddenVersions: Set<String> = []
+    @AppStorage("music.groupVersions") private var groupVersions = true
 
     private var isTop: Bool { commands.path.last == route }
 
@@ -43,7 +46,7 @@ struct ArtistPage: View {
     private var groups: [DiscoGroup] {
         var out: [DiscoGroup] = []
         for type in AlbumType.discographyOrder {
-            let items = albums.filter { AlbumType($0) == type }
+            let items = albums.filter { AlbumType($0) == type && !(groupVersions && hiddenVersions.contains($0.ratingKey)) }
                 .sorted { ($0.year ?? 0, $0.title) < ($1.year ?? 0, $1.title) }
             if !items.isEmpty { out.append(DiscoGroup(id: "type-\(type.rawValue)", title: type.sectionTitle, items: items)) }
         }
@@ -297,7 +300,9 @@ struct ArtistPage: View {
         var query = LibraryQuery(section: artist?.librarySectionID.map(String.init) ?? section, kinds: ["album"], sort: .year)
         query.parentRatingKey = key
         let indexed = await library.items(query)
+        let versions = await library.albumVersions(section: query.section)
         guard !Task.isCancelled else { return }
+        hiddenVersions = versions.hidden
         if !indexed.isEmpty { albums = indexed }
         do {
             let detail = try await client.musicMetadata(keys: [key], popularLeaves: true)

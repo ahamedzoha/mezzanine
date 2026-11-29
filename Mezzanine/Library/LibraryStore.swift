@@ -185,6 +185,18 @@ final class LibraryStore {
         }.value
     }
 
+    /// Albums that are versions of one another in a music section, kept per index revision.
+    func albumVersions(section: String) async -> AlbumVersions {
+        if let cached = versionCache[section], cached.revision == revision { return cached.versions }
+        guard let index else { return AlbumVersions() }
+        let answer = await Task.detached(priority: .userInitiated) {
+            (try? index.albumVersions(section: section)) ?? AlbumVersions()
+        }.value
+        versionCache[section] = (revision, answer)
+        return answer
+    }
+    @ObservationIgnored private var versionCache: [String: (revision: Int, versions: AlbumVersions)] = [:]
+
     /// What a music page can be filtered by (the Filter menu's values and counts).
     func musicFacets(section: String, kind: String) async -> MusicFacets {
         guard let index else { return MusicFacets() }

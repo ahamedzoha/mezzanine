@@ -56,6 +56,8 @@ struct MusicFilterMenu: View {
     let facets: MusicFacets
     /// "artist", "album" or "track": which facets make sense.
     let kind: String
+    /// Albums only: show one card for an album's several versions.
+    var groupVersions: Binding<Bool>?
 
     private static let cap = 40
 
@@ -99,6 +101,10 @@ struct MusicFilterMenu: View {
                 }
             }
             .pickerStyle(.menu)
+            if let groupVersions {
+                Divider()
+                Toggle("Group Album Versions", isOn: groupVersions)
+            }
             if filters.isActive {
                 Divider()
                 Button("Clear Filters") { filters = MusicFilters() }

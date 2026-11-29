@@ -21,6 +21,9 @@ struct AlbumPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var album: PlexMetadata?
     @State private var tracks: [PlexMetadata] = []
+    /// This album and its other editions on the server, the leading one first.
+    @State private var versions: [PlexMetadata] = []
+    @State private var versionSongs: [String: Int] = [:]
     @State private var loaded = false
     @State private var failure: String?
     @State private var focused: String?
@@ -89,7 +92,35 @@ struct AlbumPage: View {
                 .frame(width: art, alignment: .leading)
             MusicPageButtons(item: album, width: art)
                 .padding(.top, Theme.Space.m)
+            if versions.count > 1 {
+                versionMenu(album)
+                    .padding(.top, Theme.Space.m)
+            }
         }
+    }
+
+    /// Other editions of this album on the server (Deluxe, Remastered…): opens the one chosen.
+    private func versionMenu(_ album: PlexMetadata) -> some View {
+        Menu {
+            ForEach(versions, id: \.ratingKey) { version in
+                Button {
+                    if version.ratingKey != album.ratingKey { commands.open(version) }
+                } label: {
+                    let facts = [version.year.map(String.init), versionSongs[version.ratingKey].map(MusicFormat.songs)].compactMap { $0 }
+                    Text(([version.title] + facts).joined(separator: " · "))
+                    if version.ratingKey == album.ratingKey { Image(systemName: "checkmark") }
+                }
+            }
+        } label: {
+            Label("\(versions.count) Versions", systemImage: "square.stack")
+                .font(Theme.Typeface.caption)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.inkSecondary)
+        .fixedSize()
+        .help("Other versions of this album on the server")
+        .accessibilityLabel("\(versions.count) versions of this album")
     }
 
     private func caption(_ album: PlexMetadata) -> [[String]] {
@@ -187,6 +218,7 @@ struct AlbumPage: View {
             album = cached
             playback.roomPalette = RoomPalette(cached.ultraBlur) ?? playback.roomPalette
         }
+        await loadVersions(key)
         do {
             // The list first (the page is usable at once), then the full detail: streams, formats, label.
             let listing = try await client.children(key)
@@ -208,5 +240,19 @@ struct AlbumPage: View {
             failure = (error as? PlexError)?.userMessage ?? "Plex didn’t answer."
             loaded = true
         }
+    }
+
+    private func loadVersions(_ key: String) async {
+        guard let index = library.index, let section = album?.librarySectionID.map(String.init) ?? commands.musicSections.first?.key else { return }
+        let group = await library.albumVersions(section: section).group(of: key) ?? []
+        guard !Task.isCancelled else { return }
+        versions = group.compactMap { try? index.item($0)?.metadata() }
+        var counts: [String: Int] = [:]
+        for version in versions {
+            var q = LibraryQuery(section: section, kinds: ["track"])
+            q.parentRatingKey = version.ratingKey
+            counts[version.ratingKey] = try? index.count(q)
+        }
+        versionSongs = counts
     }
 }

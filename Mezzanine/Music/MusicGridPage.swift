@@ -28,6 +28,8 @@ struct MusicGridPage: View {
     @State private var filters = MusicFilters()
     #endif
     @State private var facets = MusicFacets()
+    /// Editions of one album (Deluxe, Remastered…) show as one card; the album page lists the rest.
+    @AppStorage("music.groupVersions") private var groupVersions = true
     @AppStorage private var sortRaw: String
     @AppStorage private var reversed: Bool
 
@@ -108,10 +110,11 @@ struct MusicGridPage: View {
         .navigationSubtitle([section.title, loaded ? "\(items.count.formatted()) \(noun)" : nil]
             .compactMap { $0 }.joined(separator: " · "))
         .toolbar {
-            if filterable { ToolbarItem { MusicFilterMenu(filters: $filters, facets: facets, kind: kind) } }
+            if filterable { ToolbarItem { MusicFilterMenu(filters: $filters, facets: facets, kind: kind,
+                                                            groupVersions: slice == .albums ? $groupVersions : nil) } }
             if !slice.sorts.isEmpty { ToolbarItem { MusicSortMenu(sorts: slice.sorts, selection: $sortRaw, descending: descendingBinding) } }
         }
-        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)|\(filters)") { await load() }
+        .task(id: "\(section.key)|\(sortRaw)|\(reversed)|\(library.revision)|\(filters)|\(groupVersions)") { await load() }
         .task(id: "\(section.key)|\(library.revision)") {
             guard filterable else { return }
             let answer = await library.musicFacets(section: section.key, kind: kind)
@@ -179,7 +182,11 @@ struct MusicGridPage: View {
             loaded = true
             return
         }
-        let result = await library.items(query)
+        var result = await library.items(query)
+        if slice == .albums, groupVersions {
+            let hidden = await library.albumVersions(section: section.key).hidden
+            result.removeAll { hidden.contains($0.ratingKey) }
+        }
         // A newer sort or sync asked again meanwhile: its answer is the one to show.
         guard !Task.isCancelled else { return }
         items = reversed ? result.reversed() : result
