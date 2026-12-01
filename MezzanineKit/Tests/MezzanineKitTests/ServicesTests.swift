@@ -272,3 +272,66 @@ import Testing
         #expect(LastFMClient.scrobbleParameters(Array(repeating: Self.listen, count: 60)).keys.filter { $0.hasPrefix("track[") }.count == 50)
     }
 }
+
+/// Tautulli: invented rows and keys only.
+@Suite struct TautulliTests {
+    typealias R = ServicesTests.Recorder
+
+    static func envelope(_ data: Any, result: String = "success", message: String? = nil, _ status: Int = 200) -> ServiceHTTP.Response {
+        var answer: [String: Any] = ["result": result, "data": data]
+        if let message { answer["message"] = message }
+        return ServicesTests.json(["response": answer], status)
+    }
+
+    static func row(_ n: Int, started: Int = 1_800_000_000) -> [String: Any] {
+        ["started": started - n * 600, "play_duration": "\(200 + n)", "duration": 999, "rating_key": 5000 + n,
+         "parent_rating_key": "400", "grandparent_rating_key": 300, "title": "Song \(n)", "parent_title": "Low Tide Hours",
+         "grandparent_title": "The Harbour Lights", "original_title": "", "media_type": "track", "thumb": "/library/metadata/400/thumb/1"]
+    }
+
+    @Test func pagesHistoryAndReadsRows() async throws {
+        let recorder = R([Self.envelope(["recordsFiltered": 3, "data": [Self.row(0), Self.row(1)]]),
+                          Self.envelope(["recordsFiltered": 3, "data": [Self.row(2), ["media_type": "episode", "started": 5]]]),
+                          Self.envelope(["data": []])])
+        let client = TautulliClient(base: URL(string: "http://tautulli.example:8181")!, key: "invented-key",
+                                    http: ServicesTests.http(recorder), pageSize: 2)
+        let plays = try await client.plays(accountID: 4242)
+        #expect(plays.count == 3)
+        #expect(plays[0].title == "Song 0" && plays[0].seconds == 200 && plays[0].artist == "The Harbour Lights")
+        #expect(plays[0].albumKey == "400" && plays[0].artistKey == "300" && plays[0].ratingKey == "5000")
+        #expect(recorder.count == 3)
+        let first = try #require(recorder.requests.first?.url)
+        let items = URLComponents(url: first, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(first.path == "/api/v2")
+        #expect(items.contains(URLQueryItem(name: "cmd", value: "get_history")))
+        #expect(items.contains(URLQueryItem(name: "user_id", value: "4242")))
+        #expect(items.contains(URLQueryItem(name: "media_type", value: "track")))
+        #expect(!ServiceHTTP.redacted(first).contains("invented-key"))
+    }
+
+    @Test func olderRowsSubtractPauses() async throws {
+        var row = Self.row(0)
+        row["play_duration"] = nil
+        row["duration"] = 300
+        row["paused_counter"] = 40
+        let recorder = R([Self.envelope(["data": [row]])])
+        let plays = try await TautulliClient(base: URL(string: "http://t.example")!, key: "k", http: ServicesTests.http(recorder)).plays(accountID: 1)
+        #expect(plays.first?.seconds == 260)
+    }
+
+    @Test func badKeyIsRefused() async {
+        let recorder = R([Self.envelope(NSNull(), result: "error", message: "Invalid apikey", 401)])
+        let client = TautulliClient(base: URL(string: "http://t.example")!, key: "wrong", http: ServicesTests.http(recorder))
+        await #expect(throws: ServiceError.keyRefused) { try await client.check() }
+        let other = R([Self.envelope(NSNull(), result: "error", message: "Invalid apikey")])
+        await #expect(throws: ServiceError.keyRefused) {
+            try await TautulliClient(base: URL(string: "http://t.example")!, key: "wrong", http: ServicesTests.http(other)).check()
+        }
+    }
+
+    @Test func checkAcceptsInfo() async throws {
+        let recorder = R([Self.envelope(["tautulli_version": "v2.99.0"])])
+        let answer = try await TautulliClient(base: URL(string: "http://t.example")!, key: "k", http: ServicesTests.http(recorder)).check()
+        #expect(answer == nil)
+    }
+}

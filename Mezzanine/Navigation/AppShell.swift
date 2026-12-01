@@ -524,6 +524,7 @@ struct AppShell: View {
                     case .songs: SongsPage(section: section, contentFocus: $contentFocused).id("\(key)|songs")
                     case .playlists: MusicGridPage(section: section, slice: .playlists, contentFocus: $contentFocused).id("\(key)|playlists")
                     case .radio: RadioPage(section: section, contentFocus: $contentFocused).id("\(key)|radio")
+                    case .stats: StatsPage(section: section, contentFocus: $contentFocused).id("\(key)|stats")
                     }
                 }
             case .slice(let key, let slice):

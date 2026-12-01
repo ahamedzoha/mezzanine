@@ -687,6 +687,7 @@ struct MezzanineCommands: Commands {
                 musicPage("Songs", .songs, "t", in: library)
                 musicPage("Playlists", .playlists, "p", in: library)
                 musicPage("Radio", .radio, "o", in: library)
+                musicPage("Stats", .stats, "s", in: library)
             }
         }
         CommandMenu("Item") {

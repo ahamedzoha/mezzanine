@@ -46,6 +46,14 @@ public protocol ScrobbleProvider: ServiceHealthChecking {
     func submit(_ listens: [Listen]) async throws
 }
 
+/// A music listening history to count (Tautulli). Plex's own history is the fallback.
+public protocol ListeningStatsProvider: ServiceHealthChecking {
+    /// Whether the times are real listened time (Tautulli) rather than song lengths.
+    var isExact: Bool { get }
+    /// One account's music listens, newest first.
+    func plays(accountID: Int) async throws -> [ListeningPlay]
+}
+
 /// Finds a song's words (LRCLIB).
 public protocol LyricsProvider: Sendable {
     func lookup(_ query: LyricsQuery) async throws -> LyricsAnswer

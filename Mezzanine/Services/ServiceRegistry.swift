@@ -131,7 +131,28 @@ final class ServiceRegistry {
         case .lastFM:
             guard let key = config.apiKey, let apiSecret = apiSecret(config.id) else { return nil }
             return LastFMClient(apiKey: key, secret: apiSecret, sessionKey: secret)
+        case .tautulli:
+            return nil
         }
+    }
+
+    /// A Tautulli client for the service, or nil when it isn't one or its key is missing.
+    func statsProvider(for config: ServiceConfig) -> (any ListeningStatsProvider)? {
+        guard config.kind == .tautulli, let base = config.address, let secret = secret(config.id), !secret.isEmpty else { return nil }
+        return TautulliClient(base: base, key: secret)
+    }
+
+    /// The profile's listening history service, when one is on (Stats counts Plex's history
+    /// without it).
+    var listeningStats: (config: ServiceConfig, provider: any ListeningStatsProvider)? {
+        for config in services where config.enabled && config.kind.capabilities.contains(.listeningStats) {
+            if let provider = statsProvider(for: config) { return (config, provider) }
+        }
+        return nil
+    }
+
+    private func checker(for config: ServiceConfig) -> (any ServiceHealthChecking)? {
+        config.kind.scrobbles ? scrobbler(for: config) : statsProvider(for: config)
     }
 
     func checkAll() async {
@@ -140,7 +161,7 @@ final class ServiceRegistry {
 
     func check(_ id: UUID) async {
         guard let config = config(id) else { return }
-        guard let client = scrobbler(for: config) else {
+        guard let client = checker(for: config) else {
             health[id] = .keyRefused
             return
         }

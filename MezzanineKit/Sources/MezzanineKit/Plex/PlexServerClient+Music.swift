@@ -15,13 +15,15 @@ public struct PlexHistoryEntry: Decodable, Sendable, Hashable, Identifiable {
     public let grandparentRatingKey: String?
     public let parentRatingKey: String?
     public let thumb: String?
+    /// A track's album cover (the track's own `thumb` often names a picture that isn't there).
+    public let parentThumb: String?
     public let librarySectionID: Int?
 
     public var id: String { historyKey }
 
     enum CodingKeys: String, CodingKey {
         case historyKey, ratingKey, title, type, viewedAt, accountID, deviceID, grandparentTitle, parentTitle
-        case grandparentRatingKey, parentRatingKey, thumb, librarySectionID, grandparentKey, parentKey
+        case grandparentRatingKey, parentRatingKey, thumb, parentThumb, librarySectionID, grandparentKey, parentKey
     }
 
     public init(from decoder: Decoder) throws {
@@ -38,6 +40,7 @@ public struct PlexHistoryEntry: Decodable, Sendable, Hashable, Identifiable {
         grandparentRatingKey = c.lenientString(.grandparentRatingKey) ?? Self.lastComponent(c, .grandparentKey)
         parentRatingKey = c.lenientString(.parentRatingKey) ?? Self.lastComponent(c, .parentKey)
         thumb = try? c.decodeIfPresent(String.self, forKey: .thumb)
+        parentThumb = try? c.decodeIfPresent(String.self, forKey: .parentThumb)
         librarySectionID = c.lenientInt(.librarySectionID)
     }
 

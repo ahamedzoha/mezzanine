@@ -5,6 +5,7 @@ import Foundation
 public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Identifiable {
     case listenBrainz
     case lastFM
+    case tautulli
 
     public var id: String { rawValue }
 
@@ -12,6 +13,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         switch self {
         case .listenBrainz: "ListenBrainz"
         case .lastFM: "Last.fm"
+        case .tautulli: "Tautulli"
         }
     }
 
@@ -20,6 +22,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         switch self {
         case .listenBrainz: "Sends the songs you listen to to your ListenBrainz profile."
         case .lastFM: "Scrobbles the songs you listen to to your Last.fm profile."
+        case .tautulli: "Exact listening time for Music ▸ Stats, from your server's history."
         }
     }
 
@@ -28,12 +31,15 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         case userToken
         /// The service's sign-in page in the browser, with the person's own API account.
         case signedWebSignIn
+        /// An API key from the service's own settings, with the address of the server.
+        case apiKey
     }
 
     public var auth: Auth {
         switch self {
         case .listenBrainz: .userToken
         case .lastFM: .signedWebSignIn
+        case .tautulli: .apiKey
         }
     }
 
@@ -42,16 +48,26 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         switch self {
         case .listenBrainz: URL(string: "https://api.listenbrainz.org")
         case .lastFM: URL(string: "https://ws.audioscrobbler.com/2.0/")
+        case .tautulli: nil
         }
     }
 
     /// Whether the person may point it somewhere else (a self-hosted ListenBrainz-compatible
     /// server such as Maloja or Koito).
-    public var allowsCustomAddress: Bool { self == .listenBrainz }
+    public var allowsCustomAddress: Bool { self != .lastFM }
 
     public enum Capability: Sendable, Hashable {
         case scrobble
+        case listeningStats
     }
 
-    public var capabilities: Set<Capability> { [.scrobble] }
+    public var capabilities: Set<Capability> {
+        switch self {
+        case .listenBrainz, .lastFM: [.scrobble]
+        case .tautulli: [.listeningStats]
+        }
+    }
+
+    /// Whether it sends the songs being played (and so belongs in the scrobble queue).
+    public var scrobbles: Bool { capabilities.contains(.scrobble) }
 }

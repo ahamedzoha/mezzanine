@@ -21,7 +21,7 @@ extension LibraryQuery.Sort {
 
 /// The Music library's pages in the sidebar, under the library row.
 enum MusicSlice: String, CaseIterable, Hashable {
-    case artists, albums, songs, playlists, radio
+    case artists, albums, songs, playlists, radio, stats
 
     var label: String {
         switch self {
@@ -30,6 +30,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .songs: "Songs"
         case .playlists: "Playlists"
         case .radio: "Radio"
+        case .stats: "Stats"
         }
     }
 
@@ -40,6 +41,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .songs: "music.note"
         case .playlists: "music.note.list"
         case .radio: "dot.radiowaves.left.and.right"
+        case .stats: "chart.bar.xaxis"
         }
     }
 
@@ -49,7 +51,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: [.title, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .albums: [.title, .artist, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .songs: [.title, .artist, .album, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
-        case .playlists, .radio: []
+        case .playlists, .radio, .stats: []
         }
     }
 
@@ -58,7 +60,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: "artist"
         case .albums: "album"
         case .songs: "track"
-        case .playlists, .radio: nil
+        case .playlists, .radio, .stats: nil
         }
     }
 }

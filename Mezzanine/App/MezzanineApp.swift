@@ -44,6 +44,7 @@ struct MezzanineApp: App {
     @State private var musicActions = MusicActions()
     @State private var musicRadio = MusicRadio()
     @State private var services = ServiceRegistry()
+    @State private var listeningStats = ListeningStatsStore()
     @State private var boost = MasterBoost()
     @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
@@ -89,6 +90,7 @@ struct MezzanineApp: App {
                 .environment(musicActions)
                 .environment(musicRadio)
                 .environment(services)
+                .environment(listeningStats)
                 .task {
                     musicActions.configure(session: session, library: library, music: music, commands: commands)
                     musicRadio.configure(session: session, library: library, music: music, commands: commands)

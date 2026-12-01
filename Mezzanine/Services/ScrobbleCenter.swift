@@ -114,7 +114,7 @@ final class ScrobbleCenter {
 
     /// Reads the waiting counts for Settings.
     func refreshCounts() async {
-        for config in registry.services {
+        for config in registry.services where config.kind.scrobbles {
             registry.noteQueue(config.id, waiting: await queue(for: config.id).count, sent: false, error: nil)
         }
     }

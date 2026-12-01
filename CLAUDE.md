@@ -134,6 +134,11 @@ Loudness: songs Plex hasn't analyzed are measured from the cached file (`Loudnes
 `MEZZANINE_LOUDNESS_DIR=<dir of files> swift test -c release --filter LoudnessLiveCheck`. Boost (Settings ▸ Sound):
 `-MasterBoost <dB>` for one run.
 
+Stats (M7): `-SidebarSelect "slice:stats:<section>"`, `-StatsPeriod week|month|year|allTime`, `-StatsReview <year>`
+(opens Year in Review), `-StatsScrollBottom YES` (charts and diary). Read-only: Plex history or Tautulli
+`get_history` for the active profile only (Tautulli user id = plex.tv account id; Plex history account 1 = the
+server owner). Live Tautulli needs `TAUTULLI_URL`/`TAUTULLI_API_KEY` in `.mezzanine-live.env`.
+
 Radio (M4): `-RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo`
 starts a station muted, `-RadioSkips <n>` presses Next every 2 s, with `-MusicAutoClose`; prints `RADIO start|refill|echo`
 and `RADIOAUTO <step> now= next= artists=`. Radio page: `-SidebarSelect "slice:radio:6"`.

@@ -1,6 +1,6 @@
 # Progress
 
-## Where things stand (2026-11-29: 1.5.0 released, Music M5 shipped)
+## Where things stand (2026-12-01: 1.7.0 released, Music M7 shipped)
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome
@@ -12,8 +12,8 @@ M0–M1 shipped in 1.1.0, M2 (engine depth) in 1.2.0, **M3 (Now Playing room, ly
 player, sleep timer) in 1.3.0** (release run 46196287548, DMG on both repos). **M4 (client-side
 radio) in 1.4.0** (CHANGELOG ▸ 1.4.0). **M5 (organize) in 1.5.0**, with the owner's Space and
 seek-bar fixes (release run 46235843650, DMG on both repos, appcast has 1.5.0). Next: **M6**
-(services framework and ListenBrainz / Last.fm scrobbling), **shipped in 1.6.0**. Next: M7 (stats), or the
-owner's pick. See "Handoff: next session" below.
+(services framework and ListenBrainz / Last.fm scrobbling), **shipped in 1.6.0**. **M7 (Stats, Year in Review,
+Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Handoff: next session" below.
 
 ## Handoff: next session
 
@@ -31,6 +31,31 @@ owner's pick. See "Handoff: next session" below.
   owner). Reported subagent tokens: engine 661k (84 min), its fix pass 826k (37 min), Settings UI
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
+
+### M7 (2026-12-01): Stats and Year in Review — shipped in 1.7.0 (owner checked the Debug build)
+
+Built (solo Opus, no agents; in-thread design: Sleeve's graphite and ink, figures in Big Shoulders,
+lilac only for the peak bar and the review labels):
+- Kit `ListeningStats` (pure: periods, comparison against the same elapsed span of the last
+  period, tops ranked by plays then time, streaks, diary, hour/weekday, `YearInReview`; "Various
+  Artists" left out of artist tops; Plex's "A;B" artists shown as "A, B"), `ListeningPlay.fromPlexHistory`
+  (song length from the index, average for songs no longer there), `LibraryIndex.trackSeconds`,
+  `TautulliClient` (`get_tautulli_info`, paged `get_history media_type=track user_id=`; `play_duration`,
+  else duration minus pauses), `ServiceKind.tautulli` (`.apiKey`, capability `listeningStats`).
+  Tests: `ListeningStatsTests` (7), `TautulliTests` (4); all 499 kit tests pass.
+- App: `ListeningStatsStore` (Tautulli when on, else Plex history; owner on own server = account 1;
+  10 min freshness; stale answers dropped), Music ▸ Stats slice (sidebar, Go ▸ Stats ⌃⌘S), `StatsPage`,
+  `YearReviewView` (Save Image… writes a words-only 1080 × 1350 PNG), Settings ▸ Services split into
+  "Listening history" and "Stats" sections with a `TautulliSheet`.
+- Checked live (read-only, Debug, `-MezzanineNoActivity`): Week, Month, All Time and 2026 Year in
+  Review on the owner's history; fixed from captures: "Down 99%" (now same elapsed span), blank
+  song and review covers (index lookup), "951%" (now "9.5× as much"), Various Artists ranking first.
+- After the owner's first look: the hour chart drew no bars (number axis with ratio widths; now a
+  band axis) and Diary covers were empty (history `thumb` names missing pictures; now `parentThumb`,
+  then the index). Owner checked both on the Debug build.
+- Not seen on screen: the Tautulli sheet, Save Image's output. Not run: Tautulli live (no key in
+  `.mezzanine-live.env`), VoiceOver/Full Keyboard Access. Stats cards open on click and have
+  VoiceOver actions but aren't arrow-key focusable like the other music grids.
 
 ### 1.6.1 (2026-11-29): self-measured loudness and Boost — released (run 46242957052, DMG on both repos, appcast has 1.6.1)
 

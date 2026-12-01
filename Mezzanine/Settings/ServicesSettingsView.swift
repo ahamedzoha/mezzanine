@@ -26,33 +26,18 @@ struct ServicesSettingsView: View {
         var config: ServiceConfig? { if case .edit(let c) = self { c } else { nil } }
     }
 
-    private var addable: [ServiceKind] {
-        ServiceKind.allCases.filter { kind in !registry.services.contains { $0.kind == kind } }
+    private func addable(_ capability: ServiceKind.Capability) -> [ServiceKind] {
+        ServiceKind.allCases.filter { kind in
+            kind.capabilities.contains(capability) && !registry.services.contains { $0.kind == kind }
+        }
     }
 
     var body: some View {
         Form {
-            Section {
-                if registry.services.isEmpty {
-                    Text("No services added")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(registry.services) { config in
-                        ServiceRow(config: config) { editing = .edit(config) }
-                    }
-                }
-                Menu("Add Service…") {
-                    ForEach(addable) { kind in
-                        Button(kind.name) { editing = .add(kind) }
-                    }
-                }
-                .disabled(addable.isEmpty || registry.profileID == nil)
-                .fixedSize()
-            } header: {
-                Text("Listening history")
-            } footer: {
-                Text("Songs you listen to for half their length, or four minutes, are sent with their title, artist, album, length and when you played them. Each service belongs to the Plex profile in use (\(session.account?.displayName ?? "none")), and its key stays in your Keychain.")
-            }
+            section(.scrobble, header: "Listening history",
+                    footer: "Songs you listen to for half their length, or four minutes, are sent with their title, artist, album, length and when you played them. Each service belongs to the Plex profile in use (\(session.account?.displayName ?? "none")), and its key stays in your Keychain.")
+            section(.listeningStats, header: "Stats",
+                    footer: "Music ▸ Stats counts your Plex server’s history. Tautulli adds the real time you listened, pauses and skips left out. Only this profile’s history is read.")
         }
         .formStyle(.grouped)
         .safeAreaInset(edge: .bottom) {
@@ -65,6 +50,7 @@ struct ServicesSettingsView: View {
             switch target.kind {
             case .listenBrainz: ListenBrainzSheet(existing: target.config)
             case .lastFM: LastFMSheet(existing: target.config)
+            case .tautulli: TautulliSheet(existing: target.config)
             }
         }
         // Again when the profile arrives or changes: its services and counts differ.
@@ -85,6 +71,39 @@ struct ServicesSettingsView: View {
     }
 }
 
+extension ServicesSettingsView {
+    @ViewBuilder func section(_ capability: ServiceKind.Capability, header: String, footer: String) -> some View {
+        let rows = registry.services.filter { $0.kind.capabilities.contains(capability) }
+        let kinds = addable(capability)
+        Section {
+            if rows.isEmpty {
+                Text("No services added")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(rows) { config in
+                    ServiceRow(config: config) { editing = .edit(config) }
+                }
+            }
+            if kinds.count == 1, let kind = kinds.first {
+                Button("Add \(kind.name)…") { editing = .add(kind) }
+                    .disabled(registry.profileID == nil)
+            } else if !kinds.isEmpty {
+                Menu("Add Service…") {
+                    ForEach(kinds) { kind in
+                        Button(kind.name) { editing = .add(kind) }
+                    }
+                }
+                .disabled(registry.profileID == nil)
+                .fixedSize()
+            }
+        } header: {
+            Text(header)
+        } footer: {
+            Text(footer)
+        }
+    }
+}
+
 private struct ServiceRow: View {
     @Environment(ServiceRegistry.self) private var registry
     let config: ServiceConfig
@@ -94,7 +113,7 @@ private struct ServiceRow: View {
         let health = registry.health(of: config.id)
         LabeledContent {
             HStack(spacing: 12) {
-                Toggle("Send listens to \(config.kind.name)", isOn: Binding(
+                Toggle(config.kind.scrobbles ? "Send listens to \(config.kind.name)" : "Use \(config.kind.name)", isOn: Binding(
                     get: { registry.config(config.id)?.enabled ?? false },
                     set: { registry.setEnabled(config.id, $0) }))
                     .labelsHidden()
@@ -249,6 +268,106 @@ struct ListenBrainzSheet: View {
         if let checkedUser { config.userName = checkedUser }
         do {
             try registry.save(config, secret: trimmedToken)
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+
+    private func remove() {
+        if let existing { registry.remove(existing.id) }
+        dismiss()
+    }
+}
+
+// MARK: - Tautulli
+
+/// Tautulli: the server's address and its API key. Edits are a draft until Save; Check tries
+/// the draft. The key can read every account's history, so Stats only ever asks for the
+/// profile in use.
+struct TautulliSheet: View {
+    @Environment(ServiceRegistry.self) private var registry
+    @Environment(\.dismiss) private var dismiss
+    let existing: ServiceConfig?
+
+    @State private var key = ""
+    @State private var address = ""
+    @State private var checking = false
+    @State private var result: (ok: Bool, message: String)?
+    @State private var saveError: String?
+    @State private var confirmRemove = false
+    @State private var loaded = false
+    @FocusState private var addressFocused: Bool
+
+    private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var parsedAddress: URL? { ServiceConfig.parseAddress(trimmedAddress) }
+    private var addressInvalid: Bool { !trimmedAddress.isEmpty && parsedAddress == nil }
+    private var ready: Bool { parsedAddress != nil && !trimmedKey.isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Form {
+                Section {
+                    TextField("Server", text: $address, prompt: Text("http://192.168.1.20:8181"))
+                        .autocorrectionDisabled()
+                        .focused($addressFocused)
+                    SecureField("API key", text: $key, prompt: Text("Required"))
+                } header: {
+                    Text("Tautulli")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("The API key is in Tautulli ▸ Settings ▸ Web Interface ▸ API. If Tautulli sits behind a sign-in page, use its address on your network. Mezzanine only reads history. The key stays in your Keychain.")
+                        if addressInvalid {
+                            Label("That isn’t a web address.", systemImage: "exclamationmark.triangle")
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            SheetButtons(checking: checking, result: result, saveError: saveError,
+                         canCheck: ready, canSave: ready,
+                         removable: existing != nil, kindName: "Tautulli",
+                         confirmRemove: $confirmRemove,
+                         check: { Task { await check() } }, save: save, remove: remove)
+        }
+        .frame(width: 520)
+        .frame(minHeight: 300)
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            if let existing {
+                key = registry.secret(existing.id) ?? ""
+                address = existing.baseURL?.absoluteString ?? ""
+            }
+            addressFocused = true
+        }
+        .onChange(of: [key, address]) { result = nil; saveError = nil }
+    }
+
+    private func check() async {
+        guard let base = parsedAddress else { return }
+        checking = true
+        let asked = (trimmedKey, trimmedAddress)
+        let answer: (Bool, String)
+        do {
+            _ = try await TautulliClient(base: base, key: asked.0).check()
+            answer = (true, "Tautulli answered.")
+        } catch {
+            answer = (false, ServiceHealth(error).label + ".")
+        }
+        checking = false
+        guard asked == (trimmedKey, trimmedAddress) else { return }
+        result = answer
+        AccessibilityNotification.Announcement(answer.1).post()
+    }
+
+    private func save() {
+        guard let profile = existing?.plexUserID ?? registry.profileID, let url = parsedAddress else { return }
+        var config = existing ?? ServiceConfig(kind: .tautulli, plexUserID: profile)
+        config.baseURL = url
+        do {
+            try registry.save(config, secret: trimmedKey)
             dismiss()
         } catch {
             saveError = error.localizedDescription
@@ -474,7 +593,7 @@ private struct SheetButtons: View {
             if let check {
                 Button("Check", action: check)
                     .disabled(!canCheck || checking)
-                    .accessibilityHint("Asks the service whether the token works.")
+                    .accessibilityHint("Asks the service whether the key works.")
             }
             if checking { ProgressView().controlSize(.small) }
             if let message = saveError ?? result?.message {
