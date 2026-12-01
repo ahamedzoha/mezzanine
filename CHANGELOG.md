@@ -3,7 +3,7 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
-## 1.8.0 — unreleased
+## 1.8.0 — 2026-12-02
 
 - **Discover** (Music ▸ Discover, ⌃⌘D), with Aurral added in Settings ▸ Services:
   - Top Picks and "Because You Like …" rows built from your taste, each with its match and why.
@@ -22,9 +22,6 @@ the update window shows it.
   tags never to suggest. More / Less / Never on every suggestion.
 - Previews pause your music and give it back when they end; ⌘. or Esc stops one.
 - Smoother scrolling: posters no longer redraw on every frame while a page scrolls.
-
-## 1.7.1 — unreleased
-
 - Fixed: the "When You Listen" chart labelled every hour, so the labels ran together. It now
   marks 12 AM, 6 AM, 12 PM and 6 PM.
 - Tautulli's API key now travels in a request header instead of the web address.

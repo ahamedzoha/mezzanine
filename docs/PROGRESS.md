@@ -1,6 +1,6 @@
 # Progress
 
-## Where things stand (2026-12-01: 1.7.0 released, Music M7 shipped)
+## Where things stand (2026-12-02: 1.8.0 released, Music M8 shipped)
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome
@@ -54,7 +54,7 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   Read a trace with `xcrun xctrace export --input <trace> --xpath '…table[@schema="hitches"|"swiftui-updates"|"time-profile"]'`
   and stream-parse the XML (swiftui-updates is GBs).
 
-### M8 (2026-12-01): Aurral Discover — committed and tagged 1.8.0 (not released)
+### M8 (2026-12-01): Aurral Discover — released in 1.8.0 (2026-12-02; 1.7.1's fixes folded in, 1.7.1 never shipped)
 
 Built solo (no agents). Mapped Aurral 3.1's routes from the installed source on CT 101 and real
 answers (saved to the session scratchpad only). The owner's per-user key (user 2) was fetched
