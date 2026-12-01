@@ -49,8 +49,10 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   --attach <pid> --time-limit 45s`; the Animation Hitches template wrote 24 GB and failed to save);
   then look at per-card `.shadow` cost (≈20 views shadow every card), `SessionStore.posterURL` work in
   bodies, `CardInteraction` modifiers, and the NavigationStack/sidebar observation causes
-  (`AppCommandCenter` selection, `HomeModel.ShelfFocus`). Trace kept: `build.noindex/traces/scroll2.trace`
-  (before), aggregation scripts `agg.py`, `tp.py` there.
+  (`AppCommandCenter` selection, `HomeModel.ShelfFocus`). Traces deleted (hundreds of MB each); a killed
+  recording leaves a `instruments*.ktrace` in `$TMPDIR` (24 GB once): remove it after any aborted run.
+  Read a trace with `xcrun xctrace export --input <trace> --xpath '…table[@schema="hitches"|"swiftui-updates"|"time-profile"]'`
+  and stream-parse the XML (swiftui-updates is GBs).
 
 ### M8 (2026-12-01): Aurral Discover — committed and tagged 1.8.0 (not released)
 
