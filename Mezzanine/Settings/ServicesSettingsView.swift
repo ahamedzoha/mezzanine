@@ -353,6 +353,9 @@ struct TautulliSheet: View {
         do {
             _ = try await TautulliClient(base: base, key: asked.0).check()
             answer = (true, "Tautulli answered.")
+        } catch ServiceError.signInPage {
+            // Authentik or another sign-in sits in front of this address; the API needs to reach Tautulli itself.
+            answer = (false, "A sign-in page answered. Use Tautulli’s address on your network, like http://192.168.1.20:8181.")
         } catch {
             answer = (false, ServiceHealth(error).label + ".")
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Tautulli (the Plex server's watch history keeper): read-only `get_*` commands. The API key
-/// travels as the `apikey` query value Tautulli requires; `ServiceHTTP.redacted` hides it in logs.
+/// travels in the `X-Api-Key` header, never in the URL.
 /// The key is admin power over the server's history, so Stats only asks for the active profile.
 public struct TautulliClient: ListeningStatsProvider {
     public let base: URL
@@ -54,10 +54,11 @@ public struct TautulliClient: ListeningStatsProvider {
     func request(_ cmd: String, _ parameters: [String: String]) -> URLRequest {
         var components = URLComponents(url: base.appendingPathComponent("api").appendingPathComponent("v2"),
                                        resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "apikey", value: key), URLQueryItem(name: "cmd", value: cmd)]
+        components.queryItems = [URLQueryItem(name: "cmd", value: cmd)]
             + parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         var request = URLRequest(url: components.url!)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(key, forHTTPHeaderField: "X-Api-Key")
         return request
     }
 

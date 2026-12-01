@@ -3,6 +3,14 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.7.1 — unreleased
+
+- Fixed: the "When You Listen" chart labelled every hour, so the labels ran together. It now
+  marks 12 AM, 6 AM, 12 PM and 6 PM.
+- Tautulli's API key now travels in a request header instead of the web address.
+- When a sign-in page (such as Authentik) answers instead of Tautulli, the Tautulli sheet says to
+  use Tautulli's address on your network.
+
 ## 1.7.0 — 2026-12-01
 
 - **Stats.** A new Stats page under Music (Go ▸ Stats, ⌃⌘S): your listening time, plays,

@@ -32,6 +32,15 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
+### 1.7.1 (2026-12-01): tagged locally, not released (owner: keep developing first)
+
+- Hour chart labels only every sixth hour (a band axis ignored a short `values:` list and labelled all 24);
+  Tautulli key in `X-Api-Key` (Tautulli accepts it; the query `apikey` is gone); Tautulli sheet explains a
+  sign-in page answer. Services "gone" in the installed app: they were only ever added to the Debug build.
+- Homelab: `media-stats.zserver.xyz/api/v2` now passes Authentik, GET + `get_*` only (pve docs, 2026-12-01).
+- **To release:** `git push origin v1.7.1` (the Release workflow runs on the tag; `release.sh 1.7.1`
+  refuses an existing tag). Set the CHANGELOG date first if it ships on another day.
+
 ### M7 (2026-12-01): Stats and Year in Review — shipped in 1.7.0 (release run 46643743997, DMG on both repos, appcast has 1.7.0)
 
 Built (solo Opus, no agents; in-thread design: Sleeve's graphite and ink, figures in Big Shoulders,

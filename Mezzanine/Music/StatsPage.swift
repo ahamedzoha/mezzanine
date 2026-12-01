@@ -497,8 +497,11 @@ private struct ListeningRhythm: View {
         }
         .chartXScale(domain: (0..<24).map(String.init))
         .chartXAxis {
-            AxisMarks(values: ["0", "6", "12", "18"]) { value in
-                AxisValueLabel { if let h = value.as(String.self).flatMap(Int.init) { Text(StatsFormat.hour(h)) } }
+            // Every hour gets a mark (a band axis ignores a shorter list); only every sixth is labelled.
+            AxisMarks(values: (0..<24).map(String.init)) { value in
+                if let h = value.as(String.self).flatMap(Int.init), h % 6 == 0 {
+                    AxisValueLabel { Text(StatsFormat.hour(h)).fixedSize() }
+                }
             }
         }
         .chartYAxis(.hidden)

@@ -306,7 +306,8 @@ import Testing
         #expect(items.contains(URLQueryItem(name: "cmd", value: "get_history")))
         #expect(items.contains(URLQueryItem(name: "user_id", value: "4242")))
         #expect(items.contains(URLQueryItem(name: "media_type", value: "track")))
-        #expect(!ServiceHTTP.redacted(first).contains("invented-key"))
+        #expect(!first.absoluteString.contains("invented-key"))
+        #expect(recorder.requests.first?.value(forHTTPHeaderField: "X-Api-Key") == "invented-key")
     }
 
     @Test func olderRowsSubtractPauses() async throws {
