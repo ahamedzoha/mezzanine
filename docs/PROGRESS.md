@@ -32,7 +32,7 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### M7 (2026-12-01): Stats and Year in Review — shipped in 1.7.0 (owner checked the Debug build)
+### M7 (2026-12-01): Stats and Year in Review — shipped in 1.7.0 (release run 46643743997, DMG on both repos, appcast has 1.7.0)
 
 Built (solo Opus, no agents; in-thread design: Sleeve's graphite and ink, figures in Big Shoulders,
 lilac only for the peak bar and the review labels):
