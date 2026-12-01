@@ -139,6 +139,14 @@ Stats (M7): `-SidebarSelect "slice:stats:<section>"`, `-StatsPeriod week|month|y
 `get_history` for the active profile only (Tautulli user id = plex.tv account id; Plex history account 1 = the
 server owner). Live Tautulli needs `TAUTULLI_URL`/`TAUTULLI_API_KEY` in `.mezzanine-live.env`.
 
+Discover (M8, Aurral): kit `Services/AurralClient.swift` + `AurralModels.swift`; app `Music/DiscoverStore.swift`,
+`DiscoverPage`, `DiscoverArtistPage` (+ mix page), `TastePage`, `PreviewPlayer` (pauses music, resumes after; ⌘. / Esc stop).
+Per-user Aurral key only (the admin key is user −1). Debug: `-AurralFromEnv YES` adds Aurral from `AURRAL_URL`/`AURRAL_API_KEY` in
+`.mezzanine-live.env` (dev-run passes them), `-SidebarSelect "slice:discover:<section>"`, `-MusicOpen discoverArtist:<mbid>|discoverTaste:taste`,
+`-DiscoverTag <tag>`, `-DiscoverSearch <text>`, `-DiscoverScrollBottom YES`, `-PreviewMuted YES`, `-DiscoverActions YES` (every write once;
+runs only with `-MezzanineNoActivity`, which makes writes print `ACTION aurral …`). Requests download real albums: never send one in a test.
+Saved real answers decode with `MEZZANINE_AURRAL_SAMPLES=<dir> swift test --filter AurralLiveCheck` (keep samples out of the repo).
+
 Radio (M4): `-RadioStart library|deepCuts|years:1990|randomAlbum|artist:<k>|album:<k>|track:<k>|drift:<k>|path:<a>-<b>|echo`
 starts a station muted, `-RadioSkips <n>` presses Next every 2 s, with `-MusicAutoClose`; prints `RADIO start|refill|echo`
 and `RADIOAUTO <step> now= next= artists=`. Radio page: `-SidebarSelect "slice:radio:6"`.

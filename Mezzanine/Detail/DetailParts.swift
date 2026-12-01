@@ -182,7 +182,7 @@ struct EpisodeRow: View {
     @Environment(TitleActions.self) private var titleActions
     @Environment(LibraryStore.self) private var library
     @State private var hovering = false
-    @State private var frame: CGRect = .zero
+    @State private var frame = FrameBox()
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.l) {
@@ -199,14 +199,14 @@ struct EpisodeRow: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    if hovering || isFocused { PlayDisc { onPlay(frame) }.padding(.trailing, 8).padding(.bottom, 12) }
+                    if hovering || isFocused { PlayDisc { onPlay(frame.rect) }.padding(.trailing, 8).padding(.bottom, 12) }
                 }
                 // Watched: the same ✓ badge posters wear, and the still steps back a little.
                 .overlay { if episode.isWatched { Color.black.opacity(0.28) } }
                 .overlay(alignment: .topTrailing) { WatchedMark(item: episode) }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.still, style: .continuous))
                 .contrastFocusOutline(isFocused, radius: Theme.Radius.still)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.rect = $0 }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: Theme.Space.s) {
                     Text("\(episode.index.map { "\($0). " } ?? "")\(episode.title)")
@@ -233,15 +233,15 @@ struct EpisodeRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         // One click plays, like the rest of the app's titles; focus follows so the keys pick up from here.
-        .onTapGesture { onFocus(); onPlay(frame) }
+        .onTapGesture { onFocus(); onPlay(frame.rect) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(episode.isWatched ? "Watched" : (episode.progress.map { "\(Int($0 * 100)) percent watched" } ?? ""))
-        .accessibilityAction { onPlay(frame) }
+        .accessibilityAction { onPlay(frame.rect) }
         .accessibilityAction(named: episode.isWatched ? "Mark as unwatched" : "Mark as watched") { onToggleWatched() }
         .contextMenu {
-            Button(episode.progress != nil ? "Resume" : "Play") { onPlay(frame) }
-            if episode.progress != nil { Button("Play from Start") { titleActions.playFromStart(episode, from: frame) } }
+            Button(episode.progress != nil ? "Resume" : "Play") { onPlay(frame.rect) }
+            if episode.progress != nil { Button("Play from Start") { titleActions.playFromStart(episode, from: frame.rect) } }
             if let onPlayVersion, episode.media.count > 1 {
                 Menu("Play Version") {
                     ForEach(Array(episode.media.enumerated()), id: \.offset) { i, media in

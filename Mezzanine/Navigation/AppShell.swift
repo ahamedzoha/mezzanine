@@ -466,6 +466,9 @@ struct AppShell: View {
                 case .album: AlbumPage(route: route, contentFocus: $contentFocused)
                 case .artist: ArtistPage(route: route, contentFocus: $contentFocused)
                 case .playlist: PlaylistPage(route: route, contentFocus: $contentFocused)
+                case .discoverArtist: DiscoverArtistPage(route: route, contentFocus: $contentFocused)
+                case .discoverPlaylist: DiscoverPlaylistPage(route: route, contentFocus: $contentFocused)
+                case .discoverTaste: TastePage(route: route, contentFocus: $contentFocused)
                 }
             } else if route.isCollection {
                 CollectionPage(route: route, contentFocus: $contentFocused)
@@ -524,6 +527,7 @@ struct AppShell: View {
                     case .songs: SongsPage(section: section, contentFocus: $contentFocused).id("\(key)|songs")
                     case .playlists: MusicGridPage(section: section, slice: .playlists, contentFocus: $contentFocused).id("\(key)|playlists")
                     case .radio: RadioPage(section: section, contentFocus: $contentFocused).id("\(key)|radio")
+                    case .discover: DiscoverPage(section: section, contentFocus: $contentFocused).id("\(key)|discover")
                     case .stats: StatsPage(section: section, contentFocus: $contentFocused).id("\(key)|stats")
                     }
                 }

@@ -266,7 +266,7 @@ optional; Plex alone remains a complete app.
 | M5 | Library facets, smart mixes, playlist editing, Spotlight and Shortcuts | L | Done 2026-11-29 (1.5.0) |
 | M6 | Services framework and ListenBrainz / Last.fm scrobbling | L | Done 2026-11-29 (1.6.0) |
 | M7 | Tautulli stats, Plex fallback, listening diary and year in review | M | Done 2026-12-01 (1.7.0) |
-| M8 | Aurral discovery, previews, requests, status and new-album notices | M–L | Planned |
+| M8 | Aurral discovery, previews, requests, status and new-album notices | M–L | Done 2026-12-02 (1.8.0, not released) |
 | M9 | Optional on-device mix descriptions, lyric translation and timing, music casting and widget | M each | Planned |
 
 Rules: Mezzanine never creates Plex play queues. Radio is built client-side from read-only calls.

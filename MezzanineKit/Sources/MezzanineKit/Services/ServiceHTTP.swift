@@ -39,7 +39,7 @@ public struct ServiceHTTP: Sendable {
             self.headers = headers
         }
 
-        func header(_ name: String) -> String? {
+        public func header(_ name: String) -> String? {
             headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
         }
     }
@@ -80,6 +80,12 @@ public struct ServiceHTTP: Sendable {
         case 500...: throw ServiceError.status(response.status)
         default: return response
         }
+    }
+
+    /// Sends the request and hands back whatever answered, redirects included (no mapping, no
+    /// throwing on status): for callers that read a redirect's `Location` themselves.
+    public func raw(_ request: URLRequest) async throws -> Response {
+        do { return try await transport(request) } catch { throw ServiceError.unreachable }
     }
 
     static func isHTML(_ response: Response) -> Bool {

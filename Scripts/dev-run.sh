@@ -9,5 +9,5 @@ xcodebuild -project "$root/Mezzanine.xcodeproj" -scheme Mezzanine -configuration
   -destination 'platform=macOS' -derivedDataPath "$root/build.noindex/DerivedData" build -quiet
 app="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine.app"
 source "$root/.mezzanine-live.env"
-MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" exec "$app/Contents/MacOS/Mezzanine" \
+MEZZANINE_AURRAL_URL="${AURRAL_URL:-}" MEZZANINE_AURRAL_KEY="${AURRAL_API_KEY:-}" MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" exec "$app/Contents/MacOS/Mezzanine" \
   -MezzanineNoActivity YES -ApplePersistenceIgnoreState YES "$@"

@@ -39,7 +39,7 @@ final class NewEpisodeNotifier: NSObject, UNUserNotificationCenterDelegate {
         self.library = library
         self.session = session
         self.commands = commands
-        library.onSynced = { [weak self] in Task { await self?.check() } }
+        library.onSynced = { [weak self] in Task { await self?.check(); await self?.afterSync?() } }
         Task {
             await refreshStatus()
             await requestIfNeeded()
@@ -59,6 +59,21 @@ final class NewEpisodeNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     // MARK: Checking
+
+    /// Runs after each library sync too (Discover checks whether requested albums arrived).
+    @ObservationIgnored var afterSync: (@MainActor () async -> Void)?
+
+    /// A requested album is now in the library; a click opens it.
+    func postAlbumArrived(title: String, artist: String, ratingKey: String) async {
+        await refreshStatus()
+        guard enabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = "\(artist) · now in your library"
+        content.userInfo = ["album": ratingKey]
+        let request = UNNotificationRequest(identifier: "album-\(ratingKey)", content: content, trigger: nil)
+        try? await UNUserNotificationCenter.current().add(request)
+    }
 
     func check() async {
         guard enabled, let library, let index = library.index, let key = library.indexKey else { return }
@@ -135,8 +150,10 @@ final class NewEpisodeNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let key = response.notification.request.content.userInfo["show"] as? String
+        let album = response.notification.request.content.userInfo["album"] as? String
         await MainActor.run {
             NSApp.activate()
+            if let album { commands?.openMusic(album, .album); return }
             guard let key else { return }
             pendingShow = key
             openPending()

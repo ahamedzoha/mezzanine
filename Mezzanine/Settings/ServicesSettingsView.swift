@@ -36,6 +36,8 @@ struct ServicesSettingsView: View {
         Form {
             section(.scrobble, header: "Listening history",
                     footer: "Songs you listen to for half their length, or four minutes, are sent with their title, artist, album, length and when you played them. Each service belongs to the Plex profile in use (\(session.account?.displayName ?? "none")), and its key stays in your Keychain.")
+            section(.discovery, header: "Discovery",
+                    footer: "Aurral adds Music ▸ Discover: recommendations from your taste, charts, 30-second previews and album requests.")
             section(.listeningStats, header: "Stats",
                     footer: "Music ▸ Stats counts your Plex server’s history. Tautulli adds the real time you listened, pauses and skips left out. Only this profile’s history is read.")
         }
@@ -50,7 +52,7 @@ struct ServicesSettingsView: View {
             switch target.kind {
             case .listenBrainz: ListenBrainzSheet(existing: target.config)
             case .lastFM: LastFMSheet(existing: target.config)
-            case .tautulli: TautulliSheet(existing: target.config)
+            case .tautulli, .aurral: AddressKeySheet(kind: target.kind, existing: target.config)
             }
         }
         // Again when the profile arrives or changes: its services and counts differ.
@@ -280,20 +282,21 @@ struct ListenBrainzSheet: View {
     }
 }
 
-// MARK: - Tautulli
+// MARK: - Address and key (Tautulli, Aurral)
 
-/// Tautulli: the server's address and its API key. Edits are a draft until Save; Check tries
-/// the draft. The key can read every account's history, so Stats only ever asks for the
-/// profile in use.
-struct TautulliSheet: View {
+/// A service reached at an address of the person's own with an API key (Tautulli, Aurral). Edits
+/// are a draft until Save; Check tries the draft.
+struct AddressKeySheet: View {
     @Environment(ServiceRegistry.self) private var registry
     @Environment(\.dismiss) private var dismiss
+    let kind: ServiceKind
     let existing: ServiceConfig?
 
     @State private var key = ""
     @State private var address = ""
     @State private var checking = false
     @State private var result: (ok: Bool, message: String)?
+    @State private var checkedUser: String?
     @State private var saveError: String?
     @State private var confirmRemove = false
     @State private var loaded = false
@@ -305,19 +308,32 @@ struct TautulliSheet: View {
     private var addressInvalid: Bool { !trimmedAddress.isEmpty && parsedAddress == nil }
     private var ready: Bool { parsedAddress != nil && !trimmedKey.isEmpty }
 
+    private var addressPrompt: String {
+        kind == .aurral ? "https://aurral.example.com" : "http://192.168.1.20:8181"
+    }
+
+    private var footer: String {
+        switch kind {
+        case .aurral:
+            "Use your own key from Aurral ▸ Settings ▸ Profile ▸ API access (the instance’s admin key can’t see your recommendations). Requests you make here download albums through Aurral. The key stays in your Keychain."
+        default:
+            "The API key is in Tautulli ▸ Settings ▸ Web Interface ▸ API. If Tautulli sits behind a sign-in page, use its address on your network. Mezzanine only reads history. The key stays in your Keychain."
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Form {
                 Section {
-                    TextField("Server", text: $address, prompt: Text("http://192.168.1.20:8181"))
+                    TextField("Server", text: $address, prompt: Text(addressPrompt))
                         .autocorrectionDisabled()
                         .focused($addressFocused)
                     SecureField("API key", text: $key, prompt: Text("Required"))
                 } header: {
-                    Text("Tautulli")
+                    Text(kind.name)
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("The API key is in Tautulli ▸ Settings ▸ Web Interface ▸ API. If Tautulli sits behind a sign-in page, use its address on your network. Mezzanine only reads history. The key stays in your Keychain.")
+                        Text(footer)
                         if addressInvalid {
                             Label("That isn’t a web address.", systemImage: "exclamationmark.triangle")
                         }
@@ -327,7 +343,7 @@ struct TautulliSheet: View {
             .formStyle(.grouped)
             SheetButtons(checking: checking, result: result, saveError: saveError,
                          canCheck: ready, canSave: ready,
-                         removable: existing != nil, kindName: "Tautulli",
+                         removable: existing != nil, kindName: kind.name,
                          confirmRemove: $confirmRemove,
                          check: { Task { await check() } }, save: save, remove: remove)
         }
@@ -342,7 +358,7 @@ struct TautulliSheet: View {
             }
             addressFocused = true
         }
-        .onChange(of: [key, address]) { result = nil; saveError = nil }
+        .onChange(of: [key, address]) { result = nil; checkedUser = nil; saveError = nil }
     }
 
     private func check() async {
@@ -350,25 +366,34 @@ struct TautulliSheet: View {
         checking = true
         let asked = (trimmedKey, trimmedAddress)
         let answer: (Bool, String)
+        var user: String?
         do {
-            _ = try await TautulliClient(base: base, key: asked.0).check()
-            answer = (true, "Tautulli answered.")
+            switch kind {
+            case .aurral:
+                user = try await AurralClient(base: base, key: asked.0).check()
+                answer = (true, user.map { "Signed in as \($0)." } ?? "Aurral answered.")
+            default:
+                _ = try await TautulliClient(base: base, key: asked.0).check()
+                answer = (true, "Tautulli answered.")
+            }
         } catch ServiceError.signInPage {
-            // Authentik or another sign-in sits in front of this address; the API needs to reach Tautulli itself.
-            answer = (false, "A sign-in page answered. Use Tautulli’s address on your network, like http://192.168.1.20:8181.")
+            // Authentik or another sign-in sits in front of this address; the API needs to reach the service itself.
+            answer = (false, "A sign-in page answered. Use the service’s address on your network, or let its API past the sign-in.")
         } catch {
             answer = (false, ServiceHealth(error).label + ".")
         }
         checking = false
         guard asked == (trimmedKey, trimmedAddress) else { return }
         result = answer
+        checkedUser = user
         AccessibilityNotification.Announcement(answer.1).post()
     }
 
     private func save() {
         guard let profile = existing?.plexUserID ?? registry.profileID, let url = parsedAddress else { return }
-        var config = existing ?? ServiceConfig(kind: .tautulli, plexUserID: profile)
+        var config = existing ?? ServiceConfig(kind: kind, plexUserID: profile)
         config.baseURL = url
+        if let checkedUser { config.userName = checkedUser }
         do {
             try registry.save(config, secret: trimmedKey)
             dismiss()

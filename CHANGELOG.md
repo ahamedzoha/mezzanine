@@ -3,6 +3,26 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.8.0 — unreleased
+
+- **Discover** (Music ▸ Discover, ⌃⌘D), with Aurral added in Settings ▸ Services:
+  - Top Picks and "Because You Like …" rows built from your taste, each with its match and why.
+  - Explore by Sound: the sounds your suggestions share; pick one to wander.
+  - Search Aurral for any artist, album or song, including what isn't in your library.
+  - Top Songs Now, chart artists and albums, with 30-second previews.
+  - Made for You: Aurral's mixes. Play and Shuffle the songs you have, right in Mezzanine.
+  - Rediscover: suggestions already in your library, marked and a click away.
+- **Artist pages for anyone:** bio, tags, top songs with previews, the whole discography with
+  Request on every album, and similar artists to keep walking. Open in Library and Start Radio
+  when you have them.
+- **Requests:** what's on its way and what arrived, and a notification when a requested album
+  reaches your library.
+- **Your Taste:** the sounds and artists your suggestions grow from, how far they reach
+  (Familiar, Balanced, Adventurous), what you've asked for more or less of (each undoable), and
+  tags never to suggest. More / Less / Never on every suggestion.
+- Previews pause your music and give it back when they end; ⌘. or Esc stops one.
+- Smoother scrolling: posters no longer redraw on every frame while a page scrolls.
+
 ## 1.7.1 — unreleased
 
 - Fixed: the "When You Listen" chart labelled every hour, so the labels ran together. It now

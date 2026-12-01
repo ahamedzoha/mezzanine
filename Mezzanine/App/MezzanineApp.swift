@@ -45,6 +45,8 @@ struct MezzanineApp: App {
     @State private var musicRadio = MusicRadio()
     @State private var services = ServiceRegistry()
     @State private var listeningStats = ListeningStatsStore()
+    @State private var discover = DiscoverStore()
+    @State private var preview = PreviewPlayer()
     @State private var boost = MasterBoost()
     @AppStorage(MusicMenuBar.settingKey) private var showsMusicMenuBar = true
 
@@ -91,10 +93,15 @@ struct MezzanineApp: App {
                 .environment(musicRadio)
                 .environment(services)
                 .environment(listeningStats)
+                .environment(discover)
+                .environment(preview)
                 .task {
                     musicActions.configure(session: session, library: library, music: music, commands: commands)
                     musicRadio.configure(session: session, library: library, music: music, commands: commands)
                     musicActions.radio = musicRadio
+                    discover.configure(services: services, library: library, images: session.images)
+                    preview.music = music
+                    preview.resolve = { [weak discover] path in await discover?.previewURL(path) }
                     playback.downloads = downloads
                     playback.mediaFocus = mediaFocus
                     mediaFocus.playback = playback
@@ -124,6 +131,11 @@ struct MezzanineApp: App {
                     titleActions.start(session: session, library: library, playback: playback, commands: commands, pins: pins, watchlist: watchlist)
                     updater.isWatching = { [playback] in playback.item != nil }
                     notifier.start(library: library, session: session, commands: commands)
+                    notifier.afterSync = { [weak notifier, weak discover, weak commands] in
+                        for album in discover?.arrivals(section: commands?.musicSections.first?.key) ?? [] {
+                            await notifier?.postAlbumArrived(title: album.title, artist: album.artist, ratingKey: album.ratingKey)
+                        }
+                    }
                     #if DEBUG
                     if UserDefaults.standard.bool(forKey: "NotifyTest") {
                         Task { try? await Task.sleep(for: .seconds(8)); await notifier.postTest() }
@@ -149,7 +161,7 @@ struct MezzanineApp: App {
         .windowResizability(.contentMinSize)
         .commands { MezzanineCommands(center: commands, sound: sound, session: session, downloads: downloads, updater: updater,
                                         actions: titleActions, library: library, diagnostics: diagnostics, music: music, musicSound: musicSound,
-                                        musicActions: musicActions) }
+                                        musicActions: musicActions, services: services, preview: preview) }
 
         Settings {
             SettingsView()

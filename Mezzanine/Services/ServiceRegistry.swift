@@ -41,6 +41,9 @@ final class ServiceRegistry {
         timer = Task { [weak self] in
             // The profile arrives once the session is restored; until then no service is its.
             for _ in 0..<60 where self?.profileID == nil { try? await Task.sleep(for: .seconds(1)) }
+            #if DEBUG
+            self?.seedAurralFromEnvIfAsked()
+            #endif
             while !Task.isCancelled {
                 await self?.checkAll()
                 await self?.scrobbles.flushAll()
@@ -131,7 +134,7 @@ final class ServiceRegistry {
         case .lastFM:
             guard let key = config.apiKey, let apiSecret = apiSecret(config.id) else { return nil }
             return LastFMClient(apiKey: key, secret: apiSecret, sessionKey: secret)
-        case .tautulli:
+        case .tautulli, .aurral:
             return nil
         }
     }
@@ -151,8 +154,22 @@ final class ServiceRegistry {
         return nil
     }
 
+    /// The profile's Aurral, when one is on.
+    var discovery: (config: ServiceConfig, client: AurralClient)? {
+        for config in services where config.enabled && config.kind == .aurral {
+            if let base = config.address, let secret = secret(config.id), !secret.isEmpty {
+                return (config, AurralClient(base: base, key: secret))
+            }
+        }
+        return nil
+    }
+
     private func checker(for config: ServiceConfig) -> (any ServiceHealthChecking)? {
-        config.kind.scrobbles ? scrobbler(for: config) : statsProvider(for: config)
+        switch config.kind {
+        case .listenBrainz, .lastFM: scrobbler(for: config)
+        case .tautulli: statsProvider(for: config)
+        case .aurral: discovery.flatMap { $0.config.id == config.id ? $0.client : nil }
+        }
     }
 
     func checkAll() async {
@@ -199,6 +216,16 @@ final class ServiceRegistry {
     }
 
     #if DEBUG
+    /// `-AurralFromEnv YES`: adds Aurral from `MEZZANINE_AURRAL_URL` / `MEZZANINE_AURRAL_KEY` (the dev
+    /// env file) to the Debug container's profile, once. Debug builds only.
+    func seedAurralFromEnvIfAsked() {
+        guard UserDefaults.standard.bool(forKey: "AurralFromEnv"), let profileID,
+              !services.contains(where: { $0.kind == .aurral }),
+              let url = ProcessInfo.processInfo.environment["MEZZANINE_AURRAL_URL"].flatMap(ServiceConfig.parseAddress),
+              let key = ProcessInfo.processInfo.environment["MEZZANINE_AURRAL_KEY"], !key.isEmpty else { return }
+        try? save(ServiceConfig(kind: .aurral, baseURL: url, plexUserID: profileID), secret: key)
+    }
+
     /// `-ServicesSeed YES`: one ListenBrainz on an address that never answers and one Last.fm
     /// without a sign-in, for review captures (Debug container only; no real service is asked).
     func seedForPreviewIfAsked() {

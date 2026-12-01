@@ -224,6 +224,8 @@ struct TitleMenuItems: View {
     let commands: AppCommandCenter
     /// Where the title is on screen, for the player to grow from.
     var frame: CGRect? = nil
+    /// Reads the place at the moment of the click (cards keep it outside SwiftUI's state).
+    var frameSource: (() -> CGRect)? = nil
     /// Off on the title's own page.
     var offersOpen = true
     /// Runs instead of playing directly (a page with its own idea of Play).
@@ -232,11 +234,11 @@ struct TitleMenuItems: View {
     var body: some View {
         if item.kind != .collection && !item.isDiscoverOnly {
             Button(item.progress != nil ? "Resume" : "Play") {
-                if let play { play() } else { actions.play(item, from: frame) }
+                if let play { play() } else { actions.play(item, from: frameSource?() ?? frame) }
             }
         }
         if item.progress != nil {
-            Button("Play from Start") { actions.playFromStart(item, from: frame) }
+            Button("Play from Start") { actions.playFromStart(item, from: frameSource?() ?? frame) }
         }
         if TitleActions.showKey(item) != nil {
             Button("Go to Show") { actions.goToShow(item) }

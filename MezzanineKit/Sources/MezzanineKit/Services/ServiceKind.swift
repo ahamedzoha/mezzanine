@@ -6,6 +6,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
     case listenBrainz
     case lastFM
     case tautulli
+    case aurral
 
     public var id: String { rawValue }
 
@@ -14,6 +15,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         case .listenBrainz: "ListenBrainz"
         case .lastFM: "Last.fm"
         case .tautulli: "Tautulli"
+        case .aurral: "Aurral"
         }
     }
 
@@ -23,6 +25,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         case .listenBrainz: "Sends the songs you listen to to your ListenBrainz profile."
         case .lastFM: "Scrobbles the songs you listen to to your Last.fm profile."
         case .tautulli: "Exact listening time for Music ▸ Stats, from your server's history."
+        case .aurral: "Music ▸ Discover: recommendations, charts, previews and album requests."
         }
     }
 
@@ -39,7 +42,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         switch self {
         case .listenBrainz: .userToken
         case .lastFM: .signedWebSignIn
-        case .tautulli: .apiKey
+        case .tautulli, .aurral: .apiKey
         }
     }
 
@@ -48,7 +51,7 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
         switch self {
         case .listenBrainz: URL(string: "https://api.listenbrainz.org")
         case .lastFM: URL(string: "https://ws.audioscrobbler.com/2.0/")
-        case .tautulli: nil
+        case .tautulli, .aurral: nil
         }
     }
 
@@ -59,12 +62,14 @@ public enum ServiceKind: String, Sendable, Hashable, Codable, CaseIterable, Iden
     public enum Capability: Sendable, Hashable {
         case scrobble
         case listeningStats
+        case discovery
     }
 
     public var capabilities: Set<Capability> {
         switch self {
         case .listenBrainz, .lastFM: [.scrobble]
         case .tautulli: [.listeningStats]
+        case .aurral: [.discovery]
         }
     }
 

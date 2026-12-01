@@ -32,6 +32,51 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
+### Performance: scrolling not fully smooth — logged for a detailed pass (owner, 2026-12-02)
+
+- Owner: scrolling jitters a little across the app, also in the installed 1.7.0; much better with
+  Low Power Mode off (it caps the display at 60 Hz and slows the GPU).
+- Measured (installed 1.7.0, Instruments SwiftUI template, 45 s of scrolling Home / Movies / Music):
+  72 hitches at 120 Hz, mostly one frame; the render server and GPU were fine (15 and 1 slow
+  frames); **app updates** caused them: 109 of 1,001 commits over 8.3 ms (max 58 ms). PosterCard
+  bodies ran 7,528 times: every card tracked `frame(in: .global)` in `@State` via `onGeometryChange`,
+  so scrolling re-rendered every visible card each frame (plus `SessionStore.posterURL` per body).
+- Fixed (in 1.8.0): `FrameBox` (LibraryView) holds a card's place outside SwiftUI state, read only when
+  it plays (PosterCard, GridPoster, list rows, episode rows; `TitleMenuItems.frameSource`). Also
+  Discover's derived lists are cached, and Stats cards no longer read the index while drawing.
+- Not verified: the after-recording (Release build) caught no scrolling, so the gain is unmeasured.
+- Next pass: re-record with real scrolling (Release build, `xcrun xctrace record --template SwiftUI
+  --attach <pid> --time-limit 45s`; the Animation Hitches template wrote 24 GB and failed to save);
+  then look at per-card `.shadow` cost (≈20 views shadow every card), `SessionStore.posterURL` work in
+  bodies, `CardInteraction` modifiers, and the NavigationStack/sidebar observation causes
+  (`AppCommandCenter` selection, `HomeModel.ShelfFocus`). Trace kept: `build.noindex/traces/scroll2.trace`
+  (before), aggregation scripts `agg.py`, `tp.py` there.
+
+### M8 (2026-12-01): Aurral Discover — committed and tagged 1.8.0 (not released)
+
+Built solo (no agents). Mapped Aurral 3.1's routes from the installed source on CT 101 and real
+answers (saved to the session scratchpad only). The owner's per-user key (user 2) was fetched
+with Aurral's own `getUserApiKey` into `.mezzanine-live.env` (mode 600, never printed).
+- Kit: `AurralClient` (key in `X-Api-Key`; discover, by-tag, tags, trending, made-for-you + playlist,
+  preferences, feedback, blocked tags, artist, similar, album tracks, unified search, album and song
+  requests, activity queue/history), lenient models, `AurralImage` (CAA 1200 px → 500 px: 20 s → 3 s;
+  Aurral release-group cover paths → CAA directly), index `musicBrainzMap`, `artistNameMap`, `trackKeys`.
+  `ImagePipeline.setHeaders(_:host:)`: a service's key goes only to its host (Aurral mix covers).
+  Tests: `AurralTests` (9, invented data), `AurralLiveCheck` (opt-in, decodes saved real answers).
+- App: `ServiceKind.aurral`, Settings ▸ Services "Discovery" section (shared `AddressKeySheet` with
+  Tautulli; Check says "Signed in as …"), sidebar Discover row only when Aurral is on, Go ▸ Discover ⌃⌘D,
+  `DiscoverStore` (5-minute cache, Plex matching by MusicBrainz id then name, writes guarded),
+  pages: Discover, Discover artist, mix (Play/Shuffle owned songs from Plex), Taste; `PreviewPlayer`
+  (Aurral's `/api/deezer/preview/…` redirects to a signed Deezer URL that plays from the Mac; no key
+  needed); Controls ▸ Stop Preview ⌘.; album-arrived notification after a library sync.
+- Checked live (Debug, `-MezzanineNoActivity`): 484 suggestions from 45 seed artists, 6 "Because you
+  like" rows, 128 taste tags, 100 chart songs, 17 mixes; Daily Mix 1 = 48 of 50 songs in Plex; preview
+  plays; every write printed `ACTION aurral …` and sent nothing. Fixed from captures: non-square photos
+  spilling out of circles, blank covers (CAA size, relative paths, keyed mix covers), seeds repeated
+  (no ids), request titles repeating the status.
+- Not done: arrow-key focus on Discover tiles (accessibility actions exist), a real request (needs the
+  owner's pick), VoiceOver pass, Spotlight/Quick Open for Aurral artists.
+
 ### 1.7.1 (2026-12-01): tagged locally, not released (owner: keep developing first)
 
 - Hour chart labels only every sixth hour (a band axis ignored a short `values:` list and labelled all 24);

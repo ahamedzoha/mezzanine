@@ -21,7 +21,7 @@ extension LibraryQuery.Sort {
 
 /// The Music library's pages in the sidebar, under the library row.
 enum MusicSlice: String, CaseIterable, Hashable {
-    case artists, albums, songs, playlists, radio, stats
+    case artists, albums, songs, playlists, radio, discover, stats
 
     var label: String {
         switch self {
@@ -30,6 +30,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .songs: "Songs"
         case .playlists: "Playlists"
         case .radio: "Radio"
+        case .discover: "Discover"
         case .stats: "Stats"
         }
     }
@@ -41,6 +42,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .songs: "music.note"
         case .playlists: "music.note.list"
         case .radio: "dot.radiowaves.left.and.right"
+        case .discover: "sparkle.magnifyingglass"
         case .stats: "chart.bar.xaxis"
         }
     }
@@ -51,7 +53,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: [.title, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .albums: [.title, .artist, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
         case .songs: [.title, .artist, .album, .year, .addedNewest, .mostPlayed, .recentlyPlayed]
-        case .playlists, .radio, .stats: []
+        case .playlists, .radio, .discover, .stats: []
         }
     }
 
@@ -60,7 +62,7 @@ enum MusicSlice: String, CaseIterable, Hashable {
         case .artists: "artist"
         case .albums: "album"
         case .songs: "track"
-        case .playlists, .radio, .stats: nil
+        case .playlists, .radio, .discover, .stats: nil
         }
     }
 }
@@ -68,6 +70,8 @@ enum MusicSlice: String, CaseIterable, Hashable {
 /// Which music page a pushed route is.
 enum MusicPageKind: String, Hashable {
     case album, artist, playlist
+    /// Aurral pages (the route's key is a MusicBrainz id, a provider/id, or "taste").
+    case discoverArtist, discoverPlaylist, discoverTaste
 }
 
 // MARK: - Words

@@ -311,13 +311,10 @@ private struct StatsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
-    /// The library's own item, when it still has it.
-    private var item: PlexMetadata? {
-        entry.ratingKey.flatMap { try? library.index?.musicDetail($0) }
-    }
+    /// The library's own item, when it still has it (looked up once, not on every redraw).
+    @State private var item: PlexMetadata?
 
     var body: some View {
-        let item = item
         let round = kind == .artist
         VStack(alignment: .leading, spacing: 10) {
             MusicArt(path: item?.posterPath ?? entry.thumb, round: round, pixelWidth: Int(width * 2))
@@ -345,6 +342,7 @@ private struct StatsCard: View {
         .accessibilityAddTraits(item != nil ? .isButton : [])
         .accessibilityAction { if let item { commands.openMusic(item) } }
         .contextMenu { if let item { MusicContextMenu(item: item) } }
+        .task(id: entry.ratingKey) { item = entry.ratingKey.flatMap { try? library.index?.musicDetail($0) } }
     }
 }
 
@@ -409,10 +407,9 @@ private struct TopSongRow: View {
     @Environment(MusicActions.self) private var actions
     @State private var hovering = false
 
-    private var item: PlexMetadata? { entry.ratingKey.flatMap { try? library.index?.musicDetail($0) } }
+    @State private var item: PlexMetadata?
 
     var body: some View {
-        let item = item
         HStack(spacing: Theme.Space.m) {
             Text("\(rank)")
                 .font(Theme.Typeface.caption)
@@ -445,6 +442,7 @@ private struct TopSongRow: View {
         .accessibilityLabel("\(rank). \(entry.name), by \(entry.detail ?? "unknown artist"), \(StatsFormat.plays(entry.plays))")
         .accessibilityAction(named: "Play") { if let item { actions.play(item) } }
         .contextMenu { if let item { MusicContextMenu(item: item) } }
+        .task(id: entry.ratingKey) { item = entry.ratingKey.flatMap { try? library.index?.musicDetail($0) } }
     }
 }
 

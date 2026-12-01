@@ -539,7 +539,7 @@ private struct WideCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     @State private var dwell: Task<Void, Never>?
-    @State private var frame: CGRect = .zero
+    @State private var frame = FrameBox()
     private var lifted: Bool { isFocused || hovering }
 
     var body: some View {
@@ -560,13 +560,13 @@ private struct WideCard: View {
                 }
                 .overlay(alignment: .topTrailing) { WatchedMark(item: item) }
                 .overlay(alignment: .bottomTrailing) {
-                    if lifted { PlayDisc { actions.play(item, frame) }.padding(10).transition(.opacity) }
+                    if lifted { PlayDisc { actions.play(item, frame.rect) }.padding(10).transition(.opacity) }
                 }
             }
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.still, style: .continuous))
             .contrastFocusOutline(isFocused, radius: Theme.Radius.still)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.rect = $0 }
             .shadow(color: .black.opacity(lifted ? 0.6 : 0.3), radius: lifted ? 22 : 8, y: lifted ? 14 : 4)
             .scaleEffect(lifted && !reduceMotion ? 1.03 : 1, anchor: .bottom)
             .animation(reduceMotion ? .easeOut(duration: 0.15) : Theme.Motion.lift, value: lifted)
@@ -624,7 +624,7 @@ private struct TitleRow: View {
     @Environment(LibraryStore.self) private var library
     @State private var hovering = false
     @State private var dwell: Task<Void, Never>?
-    @State private var frame: CGRect = .zero
+    @State private var frame = FrameBox()
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
@@ -643,7 +643,7 @@ private struct TitleRow: View {
             .font(Theme.Typeface.cardMeta)
             .foregroundStyle(Theme.inkSecondary)
             ZStack {
-                if hovering || isFocused { PlayDisc { actions.play(item, frame) } }
+                if hovering || isFocused { PlayDisc { actions.play(item, frame.rect) } }
                 else if let p = item.progress { ProgressView(value: p).frame(width: 34).tint(Theme.ink).accessibilityHidden(true) }
                 else if item.isWatched { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.inkSecondary) }
             }
@@ -654,7 +654,7 @@ private struct TitleRow: View {
         .background(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
             .fill(isFocused || hovering ? Theme.raised : .clear))
         .contrastFocusOutline(isFocused, radius: Theme.Radius.control)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.rect = $0 }
         .task(id: item.ratingKey) { await library.resolveCleanPoster(for: item) }
         .modifier(CardInteraction(item: item, frame: frame, isFocused: isFocused, hovering: $hovering, dwell: $dwell,
                                   onFocus: { actions.focus(index) }, onOpen: { actions.open(item) },
@@ -672,6 +672,12 @@ private struct TitleRow: View {
     }
 }
 
+/// A card's place on screen, kept out of SwiftUI's state: it changes every frame while scrolling,
+/// and is only read when the card plays (the player grows from it).
+final class FrameBox {
+    var rect: CGRect = .zero
+}
+
 /// Shared pointer, keyboard-state and accessibility behaviour for every card and row.
 /// Single click focuses, double click opens, the play disc (or VoiceOver's
 /// default action) plays.
@@ -680,7 +686,9 @@ struct CardInteraction: ViewModifier {
     @Environment(TitleActions.self) private var titleActions
     @Environment(LibraryStore.self) private var library
     let item: PlexMetadata
-    let frame: CGRect
+    /// Where the card is, read only when it plays (holding it in a box keeps scrolling from
+    /// redrawing every card each frame).
+    let frame: FrameBox
     let isFocused: Bool
     @Binding var hovering: Bool
     @Binding var dwell: Task<Void, Never>?
@@ -707,11 +715,11 @@ struct CardInteraction: ViewModifier {
             .accessibilityValue(item.progress.map { "\(Int($0 * 100)) percent watched" } ?? (item.isWatched ? "Watched" : ""))
             .accessibilityHint("Opens. Play with the Play action.")
             .accessibilityAction { onOpen() }
-            .accessibilityAction(named: "Play") { onPlay(frame) }
+            .accessibilityAction(named: "Play") { onPlay(frame.rect) }
             .accessibilityAction(named: item.isWatched ? "Mark as unwatched" : "Mark as watched") { titleActions.toggleWatched(item) }
             .contextMenu {
-                TitleMenuItems(item: item, actions: titleActions, library: library, commands: commands, frame: frame,
-                               play: { onPlay(frame) })
+                TitleMenuItems(item: item, actions: titleActions, library: library, commands: commands,
+                               frameSource: { [frame] in frame.rect }, play: { [frame] in onPlay(frame.rect) })
             }
     }
 }
@@ -727,7 +735,7 @@ struct GridPoster: View {
     @Environment(LibraryStore.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dwell: Task<Void, Never>?
-    @State private var frame: CGRect = .zero
+    @State private var frame = FrameBox()
     @State private var hovering = false
 
     private var lifted: Bool { isFocused || hovering }
@@ -747,13 +755,13 @@ struct GridPoster: View {
                     .overlay(alignment: .topTrailing) { WatchedMark(item: item) }
                     .overlay(alignment: .bottomTrailing) {
                         // A collection opens; there's nothing to play by itself.
-                        if lifted, item.kind != .collection, !item.isDiscoverOnly { PlayDisc { actions.play(item, frame) }.padding(10).transition(.opacity) }
+                        if lifted, item.kind != .collection, !item.isDiscoverOnly { PlayDisc { actions.play(item, frame.rect) }.padding(10).transition(.opacity) }
                     }
             }
             .aspectRatio(2 / 3, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.poster, style: .continuous))
             .contrastFocusOutline(isFocused)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.rect = $0 }
             .shadow(color: .black.opacity(lifted ? 0.6 : 0.3), radius: lifted ? 22 : 8, y: lifted ? 14 : 4)
             .scaleEffect(lifted && !reduceMotion ? 1.045 : 1, anchor: .bottom)
             .offset(y: lifted && !reduceMotion ? -4 : 0)

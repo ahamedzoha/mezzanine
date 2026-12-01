@@ -86,6 +86,7 @@ enum LibrarySlice: String, CaseIterable, Hashable {
 /// Keys: ↑/↓ walk the rows; → opens a closed library, else moves into the content; ← closes an
 /// open one.
 struct Sidebar: View {
+    @Environment(ServiceRegistry.self) private var services
     let isOffline: Bool
     let sectionsError: String?
     let retrySections: () -> Void
@@ -240,7 +241,7 @@ struct Sidebar: View {
     @ViewBuilder private func musicRows(_ section: PlexLibrarySection) -> some View {
         let counts = library.musicCounts[section.key]
         DisclosureGroup(isExpanded: Binding(get: { isOpen(section.key) }, set: { setOpen(section.key, $0) })) {
-            ForEach(MusicSlice.allCases, id: \.self) { slice in
+            ForEach(MusicSlice.allCases.filter { $0 != .discover || services.discovery != nil }, id: \.self) { slice in
                 Label(slice.label, systemImage: slice.symbol)
                     .badge(count(slice, counts))
                     .tag(SidebarItem.musicSlice(section.key, slice))
@@ -256,7 +257,7 @@ struct Sidebar: View {
         case .albums: counts?.albums ?? 0
         case .songs: counts?.songs ?? 0
         case .playlists: counts?.playlists ?? 0
-        case .radio, .stats: 0
+        case .radio, .discover, .stats: 0
         }
     }
 

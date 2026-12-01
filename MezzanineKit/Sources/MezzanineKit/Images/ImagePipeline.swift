@@ -21,6 +21,8 @@ public actor ImagePipeline {
     /// The only host the token is sent to. Other hosts (plex.tv avatars) are
     /// fetched without it.
     private var keyHost: String?
+    /// Headers for other hosts the person added (an Aurral server's key), each sent only to its host.
+    private var hostHeaders: [String: [String: String]] = [:]
     /// Stable id for the current server (its machine identifier), used in
     /// place of scheme + host in cache keys.
     private nonisolated(unsafe) var namespace: String = ""
@@ -54,6 +56,18 @@ public actor ImagePipeline {
         namespaceHost = host?.lowercased() ?? ""
     }
 
+    /// Sends `headers` with every picture from `host` (and only that host); nil forgets them.
+    public func setHeaders(_ headers: [String: String]?, host: String) {
+        hostHeaders[host.lowercased()] = headers
+    }
+
+    /// What goes with a request for `url`: the Plex token to the server, a service's key to its host.
+    private func headers(for url: URL) -> [String: String] {
+        let host = url.host()?.lowercased()
+        if host == keyHost, let apiKey, !apiKey.isEmpty { return ["X-Plex-Token": apiKey] }
+        return host.flatMap { hostHeaders[$0] } ?? [:]
+    }
+
     // MARK: Lookup
 
     /// Memory-only; never waits.
@@ -72,10 +86,10 @@ public actor ImagePipeline {
             inFlight[key] = entry
             task = entry.task
         } else {
-            let session = session, disk = disk, gate = gate, apiKey = (url.host()?.lowercased() == keyHost) ? apiKey : nil
+            let session = session, disk = disk, gate = gate, headers = headers(for: url)
             task = Task.detached(priority: Task.currentPriority) {
                 try await Self.load(url: url, bucket: bucket, key: key, session: session, disk: disk,
-                                    gate: gate, apiKey: apiKey)
+                                    gate: gate, headers: headers)
             }
             inFlight[key] = Entry(task: task, waiters: 1)
         }
@@ -152,7 +166,7 @@ public actor ImagePipeline {
         let key = url.absoluteString as NSString
         if let hit = rawMemory.object(forKey: key) { return hit as Data }
         var request = URLRequest(url: url)
-        if let apiKey, !apiKey.isEmpty, url.host()?.lowercased() == keyHost { request.setValue(apiKey, forHTTPHeaderField: "X-Plex-Token") }
+        for (name, value) in headers(for: url) { request.setValue(value, forHTTPHeaderField: name) }
         try await gate.acquire()
         let data: Data
         do {
@@ -169,14 +183,14 @@ public actor ImagePipeline {
     // MARK: Loading (off the actor)
 
     private static func load(url: URL, bucket: Int, key: String, session: URLSession,
-                             disk: DerivativeDiskCache?, gate: PriorityGate, apiKey: String?) async throws -> CGImage {
+                             disk: DerivativeDiskCache?, gate: PriorityGate, headers: [String: String]) async throws -> CGImage {
         let useDisk = bucket <= Downsampler.maxDiskBucket
         if useDisk, let data = disk?.data(forKey: key), let image = Downsampler.decode(data, maxPixel: bucket) {
             return image
         }
 
         var request = URLRequest(url: url)
-        if let apiKey, !apiKey.isEmpty { request.setValue(apiKey, forHTTPHeaderField: "X-Plex-Token") }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
 
         try await gate.acquire()
         let data: Data

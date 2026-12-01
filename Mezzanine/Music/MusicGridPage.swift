@@ -187,7 +187,7 @@ struct MusicGridPage: View {
         case .artists: return one ? "artist" : "artists"
         case .playlists: return one ? "playlist" : "playlists"
         case .songs: return one ? "song" : "songs"
-        case .radio, .stats: return ""
+        case .radio, .discover, .stats: return ""
         }
     }
 

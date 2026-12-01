@@ -375,6 +375,8 @@ struct MezzanineCommands: Commands {
     let music: MusicSession
     let musicSound: MusicSoundSettings
     let musicActions: MusicActions
+    let services: ServiceRegistry
+    let preview: PreviewPlayer
 
     private var downloadTitle: String {
         switch center.currentDetailItem?.kind {
@@ -687,6 +689,7 @@ struct MezzanineCommands: Commands {
                 musicPage("Songs", .songs, "t", in: library)
                 musicPage("Playlists", .playlists, "p", in: library)
                 musicPage("Radio", .radio, "o", in: library)
+                if services.discovery != nil { musicPage("Discover", .discover, "d", in: library) }
                 musicPage("Stats", .stats, "s", in: library)
             }
         }
@@ -827,11 +830,17 @@ struct MezzanineCommands: Commands {
             }
         }
         CommandMenu("Controls") {
+            if let clip = preview.current {
+                // A 30-second Discover preview is playing: ⌘. stops it and gives the music back.
+                Button("Stop Preview of “\(clip.title)”") { preview.stop() }
+                    .keyboardShortcut(".", modifiers: .command)
+                Divider()
+            }
             let musicActive = music.isActive
             let shortcutsActive = !center.isPlayerOpen
             let musicShortcuts = MusicShortcuts.shared
             Group {
-                Button(music.isPlaying ? "Pause" : "Play") { music.togglePlayPause() }
+                Button(music.isPlaying ? "Pause" : "Play") { preview.yieldToMusic(); music.togglePlayPause() }
                     .keyboardShortcut(shortcutsActive ? musicShortcuts.menuShortcut(.playPause) : nil)
                 Button("Next Track") { music.next() }
                     .keyboardShortcut(shortcutsActive && !center.isTextEditing ? musicShortcuts.menuShortcut(.nextTrack) : nil)

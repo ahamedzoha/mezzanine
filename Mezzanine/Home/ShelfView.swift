@@ -74,7 +74,7 @@ struct PosterCard: View {
     @Environment(LibraryStore.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dwell: Task<Void, Never>?
-    @State private var frame: CGRect = .zero
+    @State private var frame = FrameBox()
     @State private var hovering = false
 
     /// Lifted while focused or under the pointer (the pointer gets an instant response).
@@ -107,11 +107,11 @@ struct PosterCard: View {
             .modifier(FoldMatch(fold: fold))
             .overlay(alignment: .bottom) { progress }
             .overlay(alignment: .bottomTrailing) {
-                if lifted { PlayDisc { onPlay(frame) }.padding(10).transition(.opacity) }
+                if lifted { PlayDisc { onPlay(frame.rect) }.padding(10).transition(.opacity) }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.poster, style: .continuous))
             .contrastFocusOutline(isFocused)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame.rect = $0 }
             .shadow(color: .black.opacity(lifted ? 0.6 : 0.3), radius: lifted ? 22 : 8, y: lifted ? 14 : 4)
             .scaleEffect(lifted && !reduceMotion ? 1.045 : 1, anchor: .bottom)
             .offset(y: lifted && !reduceMotion ? -4 : 0)
