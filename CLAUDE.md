@@ -102,7 +102,7 @@ checkout: it writes the gitignored SwiftPM mirror configuration (`Scripts/spm-mi
 (real key events through the router; menus ignore keys while the app is in the background, so
 ⌘ items use `!action`) `-ScrubHoverAt 0.6` `-SnapshotNoClipboard YES` `-ClockAt 21:08` (what "Ends" counts from); detail:
 `-MezzanineOpen <ratingKey>` `-DetailSection cast`; windows: `-MezzanineOpenWindow shortcuts|settings`
-with `-settingsTab shortcuts`. Debug builds are `com.mezzanine.mac.debug` (own container,
+with `-settingsTab shortcuts`. Debug builds are `com.mezzanine.mac.debug`, bundle `Mezzanine Debug.app` (so privacy lists like Local Network tell it from the installed app; executable and module stay `Mezzanine`) (own container,
 defaults and Keychain item), so test runs never change the installed app's settings or sign-in; delivery: `-PlayerQuality remux|convert|8000` `-ForceDirectFail YES`
 (each starts a real transcode on the server: keep runs short, let the player close itself
 (`-MezzanineAutoClose`) so the session stops, and check `Scripts/plex.sh pms /transcode/sessions`).

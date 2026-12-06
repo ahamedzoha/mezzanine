@@ -280,8 +280,11 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.8.0;
+				EXECUTABLE_NAME = Mezzanine;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mezzanine Debug";
 				PRODUCT_BUNDLE_IDENTIFIER = com.mezzanine.mac.debug;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = Mezzanine;
+				PRODUCT_NAME = "Mezzanine Debug";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -341,7 +344,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mezzanine.app/Contents/MacOS/Mezzanine";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mezzanine Debug.app/Contents/MacOS/Mezzanine";
 			};
 			name = Debug;
 		};

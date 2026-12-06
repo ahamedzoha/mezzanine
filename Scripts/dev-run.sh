@@ -7,7 +7,7 @@ set -euo pipefail
 root=${0:A:h:h}
 xcodebuild -project "$root/Mezzanine.xcodeproj" -scheme Mezzanine -configuration Debug \
   -destination 'platform=macOS' -derivedDataPath "$root/build.noindex/DerivedData" build -quiet
-app="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine.app"
+app="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine Debug.app"
 source "$root/.mezzanine-live.env"
 MEZZANINE_AURRAL_URL="${AURRAL_URL:-}" MEZZANINE_AURRAL_KEY="${AURRAL_API_KEY:-}" MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" exec "$app/Contents/MacOS/Mezzanine" \
   -MezzanineNoActivity YES -ApplePersistenceIgnoreState YES "$@"

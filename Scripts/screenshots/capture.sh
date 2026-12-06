@@ -5,11 +5,11 @@
 # Scripts/screenshots/all.sh makes the set. SIZE=… changes the window.
 name=$1; wait=$2; shift 2
 root=${0:A:h:h:h}
-bin=$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine.app/Contents/MacOS/Mezzanine
+bin="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine Debug.app/Contents/MacOS/Mezzanine"
 curl -sf -o /dev/null http://127.0.0.1:32499/identity || { echo "Start Scripts/demo/server.py first." >&2; exit 1; }
 shots=$root/build.noindex/shots; mkdir -p $shots
 [[ -x $shots/window ]] || swiftc -O -o $shots/window $root/Scripts/screenshots/window.swift
-$bin -DemoServer http://127.0.0.1:32499 -MezzanineNoActivity YES -onboardingComplete YES -ApplePersistenceIgnoreState YES \
+"$bin" -DemoServer http://127.0.0.1:32499 -MezzanineNoActivity YES -onboardingComplete YES -ApplePersistenceIgnoreState YES \
   -PublicNames YES -playerMuted YES -AppleLocale en_GB -WindowSize ${SIZE:-1440x900} "$@" > $shots/$name.log 2>&1 &
 pid=$!
 sleep $wait

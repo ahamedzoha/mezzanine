@@ -9,12 +9,12 @@
 #     (Breaking Bad opens on S5 and then switches; rows must read 1. No Más, 2. Caballo sin Nombre)
 name=$1; wait=$2; shift 2
 root=~/Code/mezzanine
-bin=$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine.app/Contents/MacOS/Mezzanine
+bin="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine Debug.app/Contents/MacOS/Mezzanine"
 out=$root/build.noindex/ui; mkdir -p $out
 source $root/.mezzanine-live.env
 # Each case starts on Home unless it names a section (the last run's section would come back).
 home=(-lastSidebarItem home); [[ " $* " == *" -lastSidebarItem "* || " $* " == *" -MezzanineSection "* ]] && home=()
-MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" script -q /dev/null $bin -MezzanineNoActivity YES -onboardingComplete YES $home "$@" < /dev/null > $out/$name.log 2>&1 &
+MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" script -q /dev/null "$bin" -MezzanineNoActivity YES -onboardingComplete YES $home "$@" < /dev/null > $out/$name.log 2>&1 &
 sleep $wait
 osascript -e 'tell application id "com.mezzanine.mac.debug" to activate' >/dev/null 2>&1
 sleep 1.2

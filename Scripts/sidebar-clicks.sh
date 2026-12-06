@@ -9,10 +9,10 @@
 # outline view's mouse handling made NSToolbarItemViewer throw (Sidebar.deferredSelection).
 steps=${1:-row:7,row:0}; rounds=${2:-3}
 root=~/Code/mezzanine
-bin=$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine.app/Contents/MacOS/Mezzanine
+bin="$root/build.noindex/DerivedData/Build/Products/Debug/Mezzanine Debug.app/Contents/MacOS/Mezzanine"
 out=$root/build.noindex/ui; mkdir -p $out; log=$out/sidebar-clicks.log
 source $root/.mezzanine-live.env
-MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" script -q /dev/null $bin -MezzanineNoActivity YES -ApplePersistenceIgnoreState YES \
+MEZZANINE_DEV_TOKEN="$PLEX_TOKEN" script -q /dev/null "$bin" -MezzanineNoActivity YES -ApplePersistenceIgnoreState YES \
   -onboardingComplete YES -lastSidebarItem home -PageCycle "activate,$steps" -PageCycleCount $rounds -PageCycleMs 900 \
   < /dev/null > $log 2>&1 &
 # Clicks only land in the key window, and a shell-launched app isn't activated on its own.
