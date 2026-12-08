@@ -124,7 +124,7 @@ struct UpNextPanel: View {
                         }
                     }
                     if !rest.isEmpty {
-                        Section(music.queue.context.map { "From \($0.title)" } ?? "From the queue") {
+                        Section(music.queue.context.flatMap { $0.title.isEmpty ? nil : "From \($0.title)" } ?? "From the queue") {
                             ForEach(rest) { row($0) }
                                 .onMove { from, to in move(from, to, in: rest, manual: false) }
                         }

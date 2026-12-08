@@ -5,7 +5,7 @@
 <h1 align="center">Mezzanine</h1>
 
 <p align="center">
-  A native macOS client for Plex, made for watching.<br>
+  A native macOS client for Plex, made for watching and listening.<br>
   Direct play, a binge flow that stays out of the way, and a keyboard for everything.
 </p>
 
@@ -83,7 +83,21 @@ light. Everything works from the keyboard, every action has a menu item and a ke
 - Mark watched or unwatched, take titles out of Continue Watching, and play from the start, from any
   card's menu or the Item menu.
 - Artwork picker, and an option to show posters without the badges servers add.
-- **Spotlight** finds your films and shows; **Shortcuts and Siri** can resume, open or surprise you.
+- **Spotlight** finds your films, shows, artists and albums; **Shortcuts and Siri** can resume, open,
+  play music, start radio or surprise you.
+
+### Music
+- **Artists, albums, songs and playlists**, with filters by genre, style, mood, decade, label and
+  quality (lossy, lossless, hi-res). An album's editions show as one, and its page says what the file is.
+- **Gapless playback**, crossfade, an equalizer, and loudness leveling that keeps an album's
+  dynamics and measures songs Plex hasn't analyzed yet. Boost up to +12 dB.
+- **Now Playing** with synced lyrics (from the server, or LRCLIB), Up Next and History; a small player
+  in the menu bar; Space plays and pauses from any page; a sleep timer to the end of the song or queue.
+- **Radio** from your own library: Whole Library, Seldom Played, Year by Year, One Album, or any
+  artist, album or song. Similar music keeps playing when a queue ends, if you want it.
+- **Playlists you can edit**, and Smart Mixes built from rules, kept on the Mac.
+- **Stats** and a Year in Review, from your server's history or Tautulli.
+- **Scrobbling** to ListenBrainz and Last.fm, and **Discover** through Aurral if you run it.
 
 ### Profiles, downloads, upkeep
 - Plex Home profiles with PINs and avatars, each with its own shelves, pins, queue and progress;
@@ -122,8 +136,9 @@ VoiceOver, Full Keyboard Access, Reduce Motion, Increase Contrast and Text Size 
 | <img src="docs/screenshots/credits.jpg" alt="Up Next over the credits"><br>Up Next | <img src="docs/screenshots/queue.jpg" alt="The queue in the player"><br>The queue |
 | <img src="docs/screenshots/sleep.jpg" alt="The sleep timer"><br>Sleep timer | <img src="docs/screenshots/unwatched.jpg" alt="A library's unwatched films"><br>Unwatched films |
 | <img src="docs/screenshots/watchlist.jpg" alt="The Plex watchlist"><br>Watchlist | <img src="docs/screenshots/search.jpg" alt="The search panel"><br>Search |
+| <img src="docs/screenshots/album.jpg" alt="An album's page with its songs, and the music playing in the bar below"><br>An album | <img src="docs/screenshots/music.jpg" alt="Now Playing, with the cover and what's up next"><br>Now Playing |
 
-Pictures: open films by Blender ([credits](docs/screenshots/CREDITS.md)).
+Pictures: open films by Blender and their scores ([credits](docs/screenshots/CREDITS.md)).
 
 ## Install
 

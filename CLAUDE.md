@@ -45,8 +45,9 @@ Scripts/release.sh 0.3.0 --local          # same, built and published from this 
 - `CI` (`.github/workflows/ci.yml`) builds unsigned and runs the kit tests on every push and PR
   (free on a public repo). Pictures for the README and the website come from the
   demo library (`Scripts/demo`: Blender's open films on 127.0.0.1, `-DemoServer http://127.0.0.1:32499`,
-  no Plex server, plex.tv or Keychain): once `Scripts/demo/fetch.py` (asks nothing; ~1.2 GB from Blender,
-  ask the owner first) and `swift Scripts/demo/art.swift`, then `Scripts/screenshots/all.sh` and
+  no Plex server, plex.tv or Keychain; a Music library of four of the films' scores, keys from 400): once
+  `Scripts/demo/fetch.py` (asks nothing; ~1.2 GB from Blender, ask the owner first; `--no-films` fetches only
+  pictures and music, ~240 MB) and `swift Scripts/demo/art.swift`, then `Scripts/screenshots/all.sh` and
   `Scripts/screenshots/site.sh`. No studio artwork in public pictures; look at every one; keep
   `docs/screenshots/CREDITS.md` and `Scripts/demo/library.json` (the site's credits) in step.
 - Website: `site/`, built by `Scripts/site.py` (`--offline` for previews) into `build.noindex/site`,
@@ -112,7 +113,7 @@ Music: `-MusicBarHover 0.6` (the bar drawn as if the pointer rested on its seek 
 playlist; under `-MezzanineNoActivity` they print `ACTION playlist …` and send nothing; never run without it on a playlist the owner didn't pick)
 `-MixSeed <section>` (one Smart Mix, Debug container only) `-SheetPreviewKind mix` `-NewSmartMix YES` (the real sheet on Playlists;
 check sheets this way too: the preview window is wider than a sheet and hides clipping).
-`-MusicAutoplay <trackKey[,trackKey]>` (engine volume 0) `-MusicAutoSeek 70,100` (seeks 11 s apart; the
+`-MusicAutoplay <trackKey[,trackKey]>` (engine volume 0; `-MusicAutoplayFrom <title>` names the queue as a playlist) `-MusicAutoSeek 70,100` (seeks 11 s apart; the
 10 s heartbeat reports them) `-MusicAutoNext YES` `-MusicAutoClose <s>` (stops that long after the last seek). Under
 `-MezzanineNoActivity YES` it prints `ACTION music timeline …`; without it, it counts a play on Plex (a track counts
 once its timelines run up from the start and pass half; undo with `/:/unscrobble` and delete the history row), so

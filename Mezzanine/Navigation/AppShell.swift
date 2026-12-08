@@ -345,7 +345,12 @@ struct AppShell: View {
            let found = try? await client.musicMetadata(keys: keys).compactMap({ QueuedTrack($0) }), !found.isEmpty {
             let tracks = keys.compactMap { key in found.first { $0.ratingKey == key } }
             music.volume = 0
-            music.play(tracks: tracks)
+            // -MusicAutoplayFrom <title> names the queue as a playlist would ("From Nightcap").
+            if let from = UserDefaults.standard.string(forKey: "MusicAutoplayFrom") {
+                music.play(tracks: tracks, contextTitle: from, contextKind: .playlist)
+            } else {
+                music.play(tracks: tracks)
+            }
             try? await Task.sleep(for: .seconds(3))
             // -NowPlayingRoom YES opens the room; -RoomPanel lyrics|upNext|history opens a panel in it.
             if UserDefaults.standard.bool(forKey: "NowPlayingRoom") { musicActions.setRoom(true) }

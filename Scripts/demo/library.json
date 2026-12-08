@@ -504,5 +504,249 @@
       "picture": "https://studio.blender.org/files/public/header/project/2f/89/2f897cfe4d6092c3ce77566de98019e1.jpg",
       "date": "2016-01-30"
     }
-  ]
+  ],
+  "music": {
+    "_": "Scores of four of the films above, from download.blender.org. Covers are set by art.swift from each film's picture (the albums' own covers are booklet spreads, and ND licences don't allow cropping). Plays, ratings and playlists are invented.",
+    "artists": [
+      {
+        "id": "jan-morgenstern",
+        "name": "Jan Morgenstern",
+        "artOf": "elephants-dream",
+        "summary": "Composer of the scores for Blender's first open films, from Elephants Dream to Sintel.",
+        "genres": [
+          "Soundtrack",
+          "Classical"
+        ]
+      },
+      {
+        "id": "joram-letwory",
+        "name": "Joram Letwory",
+        "artOf": "tears-of-steel",
+        "summary": "Composer of the score for Tears of Steel.",
+        "genres": [
+          "Soundtrack",
+          "Electronic"
+        ]
+      }
+    ],
+    "albums": [
+      {
+        "id": "sintel-score",
+        "title": "Sintel",
+        "artist": "jan-morgenstern",
+        "year": 2010,
+        "artOf": "sintel",
+        "focus": 0.78,
+        "genres": [
+          "Soundtrack",
+          "Orchestral"
+        ],
+        "zip": "https://download.blender.org/durian/score/Jan_Morgenstern-Sintel-FLAC.zip",
+        "source": {
+          "page": "https://durian.blender.org/news/complete-score-available-for-download/",
+          "by": "Jan Morgenstern, Blender Foundation",
+          "licence": "CC BY-NC-ND 3.0"
+        }
+      },
+      {
+        "id": "big-buck-bunny-score",
+        "title": "Big Buck Bunny",
+        "artist": "jan-morgenstern",
+        "year": 2008,
+        "artOf": "big-buck-bunny",
+        "genres": [
+          "Soundtrack"
+        ],
+        "zip": "https://download.blender.org/peach/Jan_Morgenstern-Big_Buck_Bunny-Ogg.zip",
+        "source": {
+          "page": "https://peach.blender.org/2008/06/complete-score-available-for-download/",
+          "by": "Jan Morgenstern, Blender Foundation",
+          "licence": "CC BY-NC-ND 3.0"
+        },
+        "focus": 0.72
+      },
+      {
+        "id": "elephants-dream-score",
+        "title": "Elephants Dream",
+        "artist": "jan-morgenstern",
+        "year": 2006,
+        "artOf": "elephants-dream",
+        "genres": [
+          "Soundtrack",
+          "Ambient"
+        ],
+        "zip": "https://download.blender.org/ED/JanMorgenstern-ElephantsDream.zip",
+        "source": {
+          "page": "https://orange.blender.org/blog/complete-score-available-for-download",
+          "by": "Jan Morgenstern, Blender Foundation",
+          "licence": "CC BY-NC-ND 2.5"
+        }
+      },
+      {
+        "id": "tears-of-steel-ost",
+        "title": "Tears of Steel (Original Soundtrack)",
+        "artist": "joram-letwory",
+        "year": 2012,
+        "artOf": "tears-of-steel",
+        "genres": [
+          "Soundtrack",
+          "Electronic"
+        ],
+        "files": [
+          [
+            "https://download.blender.org/demo/movies/ToS/Tears-Of-Steel-OST/01%2040%20years%20later.aif",
+            "40 Years Later"
+          ],
+          [
+            "https://download.blender.org/demo/movies/ToS/Tears-Of-Steel-OST/02%20The%20dome.aif",
+            "The Dome"
+          ],
+          [
+            "https://download.blender.org/demo/movies/ToS/Tears-Of-Steel-OST/03%20The%20battle.aif",
+            "The Battle"
+          ],
+          [
+            "https://download.blender.org/demo/movies/ToS/Tears-Of-Steel-OST/04%20End%20credits.aif",
+            "End Credits"
+          ]
+        ],
+        "source": {
+          "page": "https://mango.blender.org/production/soundtrack-files-released",
+          "by": "(C) Joram Letwory, www.tearsofsteel.org",
+          "licence": "CC BY-ND 3.0"
+        },
+        "coverTitle": "Tears of Steel"
+      }
+    ],
+    "state": {
+      "plays": {
+        "sintel-score": [
+          14,
+          9,
+          11,
+          6,
+          4,
+          8,
+          21,
+          3,
+          2
+        ],
+        "tears-of-steel-ost": [
+          7,
+          12,
+          9,
+          5
+        ],
+        "big-buck-bunny-score": [
+          3,
+          2,
+          4,
+          1,
+          1,
+          2,
+          3,
+          0,
+          0,
+          0
+        ],
+        "elephants-dream-score": [
+          2,
+          4,
+          1,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "rated": {
+        "sintel-score": [
+          [
+            7,
+            10
+          ],
+          [
+            6,
+            8
+          ]
+        ],
+        "tears-of-steel-ost": [
+          [
+            2,
+            8
+          ]
+        ]
+      },
+      "recent": [
+        "sintel-score",
+        "tears-of-steel-ost",
+        "elephants-dream-score",
+        "big-buck-bunny-score"
+      ],
+      "playlists": [
+        [
+          "Nightcap",
+          [
+            [
+              "sintel-score",
+              6
+            ],
+            [
+              "sintel-score",
+              7
+            ],
+            [
+              "tears-of-steel-ost",
+              2
+            ],
+            [
+              "elephants-dream-score",
+              3
+            ],
+            [
+              "sintel-score",
+              8
+            ],
+            [
+              "tears-of-steel-ost",
+              4
+            ],
+            [
+              "elephants-dream-score",
+              7
+            ],
+            [
+              "big-buck-bunny-score",
+              8
+            ]
+          ]
+        ],
+        [
+          "Things that fly",
+          [
+            [
+              "sintel-score",
+              4
+            ],
+            [
+              "big-buck-bunny-score",
+              6
+            ],
+            [
+              "tears-of-steel-ost",
+              3
+            ],
+            [
+              "sintel-score",
+              5
+            ],
+            [
+              "big-buck-bunny-score",
+              5
+            ]
+          ]
+        ]
+      ]
+    }
+  }
 }

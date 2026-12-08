@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mezzanine, a Mac app for Plex</title>
-<meta name="description" content="A native Mac app for Plex. It plays your original files on the Mac, skips what you want skipped and has a key for everything. Free and open source.">
+<meta name="description" content="A native Mac app for Plex. It plays your original files on the Mac, films and music alike, skips what you want skipped and has a key for everything. Free and open source.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0e0f11">
 <link rel="canonical" href="{{base}}">
@@ -42,7 +42,7 @@
   <p class="clock" aria-hidden="true">21:00</p>
   <div class="words">
     <h1 id="title">An evening with your Plex library.</h1>
-    <p class="lede">Mezzanine is a Mac app for Plex. It plays your original files on the Mac itself, gets out of the way of a binge, and has a key for everything.</p>
+    <p class="lede">Mezzanine is a Mac app for Plex. It plays your original files on the Mac itself, films, shows and music, gets out of the way of a binge, and has a key for everything.</p>
     <p class="actions">
       <a class="primary" href="{{download}}">Download for Mac</a>
       <a class="secondary" href="https://github.com/ahamedzoha/mezzanine">Source on GitHub</a>
@@ -136,7 +136,7 @@
   </div>
 </section>
 
-<section class="scene" id="next" data-from="21:20" data-to="22:40" style="--light: 150 128 106; --dim: .26" aria-labelledby="next-h">
+<section class="scene" id="next" data-from="21:20" data-to="22:10" style="--light: 150 128 106; --dim: .26" aria-labelledby="next-h">
   <p class="clock"><time datetime="21:20">21:20</time></p>
   <div class="body">
     <h2 id="next-h">Skip the credits, stay on the sofa</h2>
@@ -159,12 +159,30 @@
   </div>
 </section>
 
+<section class="scene wide" id="music" data-from="22:10" data-to="22:40" style="--light: 196 118 84; --dim: .2" aria-labelledby="music-h">
+  <p class="clock"><time datetime="22:10">22:10</time></p>
+  <div class="body">
+    <h2 id="music-h">Put a record on</h2>
+    <div class="columns">
+      <p>Your music library gets the same care. Albums keep their editions together and show what the file really is, from MP3 to 24-bit. Playback is gapless, with crossfade, an equalizer, and leveling that measures the songs Plex hasn’t yet.</p>
+      <p>Radio is made from your own library: everything, the songs you seldom play, year by year, or any artist, album or song. Synced lyrics, playlists you can edit, Smart Mixes, and a small player in the menu bar.</p>
+    </div>
+  </div>
+  <figure class="bleed">
+    <picture>
+      <source type="image/webp" srcset="img/music-1200.webp 1200w, img/music-2400.webp 2400w" sizes="100vw">
+      <img src="img/music.jpg" width="1280" height="622" loading="lazy" alt="Now Playing: Cave Fight / Lament from Sintel by Jan Morgenstern, the album cover large on the left, and seven songs up next from a playlist called Nightcap.">
+    </picture>
+    <figcaption>Jan Morgenstern’s score for Sintel, from a playlist called Nightcap. Space plays and pauses it from any page.</figcaption>
+  </figure>
+</section>
+
 <section class="scene last" id="sleep" data-from="22:40" data-to="23:02" style="--light: 96 52 44; --dim: .14" aria-labelledby="sleep-h">
   <p class="clock"><time datetime="22:40">22:40</time></p>
   <div class="body">
     <h2 id="sleep-h">Stop after this one</h2>
     <div class="pair">
-      <p><kbd>⌥S</kbd> sets a sleep timer for 15 to 90 minutes, or the end of the episode or film. The sound fades out, playback pauses and the Mac can sleep. Your place is kept on your server, so any Plex app picks it up.</p>
+      <p><kbd>⌥S</kbd> sets a sleep timer for 15 to 90 minutes, or the end of the episode, film, song or queue. The sound fades out, playback pauses and the Mac can sleep. Your place is kept on your server, so any Plex app picks it up.</p>
       <figure class="close">
         <picture>
           <source type="image/webp" srcset="img/sleep-420.webp 420w, img/sleep-840.webp 840w" sizes="(min-width: 75rem) 24rem, 92vw">
@@ -182,10 +200,11 @@
     <div><dt>Watching</dt><dd>Chapters, scrub previews, Go to Time, frame steps, speed from 0.5× to 2×, full-size snapshots. Fit, Fill or Zoom, remembered per title. Media keys, Control Center and AirPods.</dd></div>
     <div><dt>Subtitles</dt><dd>Text and picture subtitles (SRT, ASS, PGS, VobSub) at the right size and place, with your size, background and timing. Sidecar files.</dd></div>
     <div><dt>Library</dt><dd>Posters, wide, list, folders or shelves, remembered per library. Collection pages, pins, filters, recent searches. Pick artwork, or hide the badges your server draws on posters.</dd></div>
+    <div><dt>Music</dt><dd>Artists, albums, songs and playlists with filters by genre, mood, decade and quality. Listening stats and a Year in Review, from your server or Tautulli. Scrobbling to ListenBrainz and Last.fm. Discover new music through Aurral, if you run it.</dd></div>
     <div><dt>Watchlist</dt><dd>Your Plex watchlist in the sidebar and as a shelf, including titles that aren’t on your server.</dd></div>
     <div><dt>Profiles</dt><dd>Plex Home profiles with PINs, each with its own shelves, pins and queue. More than one server.</dd></div>
     <div><dt>Downloads</dt><dd>Offline copies with subtitles and artwork, and “keep the next few episodes” per show. Progress syncs back when you’re online.</dd></div>
-    <div><dt>The Mac</dt><dd>Spotlight finds your films and shows. Shortcuts and Siri can resume, open or surprise you. New-episode notifications.</dd></div>
+    <div><dt>The Mac</dt><dd>Spotlight finds your films, shows, artists and albums. Shortcuts and Siri can resume, open, play music, start radio or surprise you. New-episode notifications.</dd></div>
     <div><dt>For everyone</dt><dd>VoiceOver, Full Keyboard Access, Reduce Motion, Increase Contrast and Text Size.</dd></div>
     <div><dt>Looking after itself</dt><dd>Updates install quietly, never in the middle of a film. A diagnostics report you can save has no names, titles, addresses or tokens, and is never sent.</dd></div>
   </dl>
@@ -257,7 +276,7 @@
   </div>
   <details>
     <summary>Film credits</summary>
-    <p>The pictures show Mezzanine playing open films by Blender and friends. Posters are made from the films’ own pictures; titles are set in type. Progress, names and the library are invented. Pictures that show Caminandes: Gran Dillama are available under CC BY-SA 3.0.</p>
+    <p>The pictures show Mezzanine playing open films by Blender and friends, and the scores of four of them. Posters are made from the films’ own pictures; titles are set in type. Progress, names and the library are invented. Pictures that show Caminandes: Gran Dillama are available under CC BY-SA 3.0.</p>
     <ul>
 {{credits}}
     </ul>

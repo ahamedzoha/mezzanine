@@ -7,6 +7,8 @@ set -u
 here=${0:A:h}; root=${here:h:h}
 # Titles are keys in Scripts/demo/library.json, in order from 101.
 FILM=101 SHOW=114 QUEUE=102,103,116
+# Music keys: songs from 500 in album order (Sintel 500–508). A playlist's songs, playing silently.
+LATE="505,506,527,521,507,529,525,516" MUSIC="-MusicAutoplay $LATE -MusicAutoplayFrom Nightcap -MusicAutoSeek 71 -LyricsSource plex -MusicAutoClose 60"
 typeset -A shots
 shots=(
   home            "12"
@@ -24,10 +26,12 @@ shots=(
   queue           "15 -MezzanineAutoplay $FILM -MezzanineAutoSeek 327 -QueueSeed $QUEUE -PlayerOptionsPage queue -ClockAt 21:13 -MezzanineAutoClose 60"
   sleep           "15 -MezzanineAutoplay $FILM -MezzanineAutoSeek 690 -SleepTimerSeconds 850 -PlayerOptionsPage sleep -ClockAt 21:19 -MezzanineAutoClose 60"
   mini            "16 -MezzanineAutoplay $FILM -MezzanineAutoSeek 306 -PlayerKeyScript ~6,opt+m -MezzanineAutoClose 60"
+  music           "20 -SidebarSelect library:3 $MUSIC -NowPlayingRoom YES -RoomPanel upNext"
+  album           "20 -SidebarSelect slice:albums:3 -MusicOpen album:420 $MUSIC"
 )
 # The player in a window closer to the film's shape.
-wide=(player subtitle before credits player-options queue sleep)
-names=(${@:-home unwatched watchlist show movie search quickopen player before subtitle credits player-options queue sleep mini})
+wide=(player subtitle before credits player-options queue sleep music)
+names=(${@:-home unwatched watchlist show movie search quickopen player before subtitle credits player-options queue sleep mini music album})
 python3 $root/Scripts/demo/server.py 32499 > /dev/null 2>&1 & server=$!
 trap "kill $server 2>/dev/null" EXIT
 sleep 1

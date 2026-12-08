@@ -49,13 +49,20 @@ versions = "\n".join(
     for v, d in changelog if number(v) <= number(version))
 
 LICENCES = {"CC BY 2.5": "https://creativecommons.org/licenses/by/2.5/", "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
-            "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/"}
+            "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+            "CC BY-ND 3.0": "https://creativecommons.org/licenses/by-nd/3.0/", "CC BY-NC-ND 2.5": "https://creativecommons.org/licenses/by-nc-nd/2.5/",
+            "CC BY-NC-ND 3.0": "https://creativecommons.org/licenses/by-nc-nd/3.0/"}
 rows = []
-for t in json.loads((root / "Scripts" / "demo" / "library.json").read_text())["titles"]:
+demo = json.loads((root / "Scripts" / "demo" / "library.json").read_text())
+for t in demo["titles"]:
     if t["type"] == "show": continue
     s = t["source"]
     name = f"Caminandes: {t['title']}" if t["type"] == "episode" else t["title"]
     rows.append(f'<li><cite><a href="{s["page"]}">{html.escape(name)}</a></cite> ({t["year"]}) © {html.escape(s["by"])}, '
+                f'<a href="{LICENCES[s["licence"]]}">{s["licence"]}</a></li>')
+for a in demo["music"]["albums"]:
+    s = a["source"]
+    rows.append(f'<li><cite><a href="{s["page"]}">{html.escape(a["title"])}</a></cite>, music ({a["year"]}) © {html.escape(s["by"])}, '
                 f'<a href="{LICENCES[s["licence"]]}">{s["licence"]}</a></li>')
 
 fill = {

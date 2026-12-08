@@ -12,6 +12,8 @@ put() { # name source.png widths…
 }
 crop() { ffmpeg -v error -y -i $shots/$2.png -vf "crop=$3" -frames:v 1 $tmp/$1.png; }
 for n in home player subtitle before mini unwatched; do put $n $shots/$n.png 1200 2400; done
+# The room edge to edge: without the title strip (traffic lights) and the window's rounded corners.
+crop music music "2840:1380:20:120"; put music $tmp/music.png 1200 2400
 crop quickopen quickopen "1244:944:534:70"; put quickopen $tmp/quickopen.png 620 1240
 crop credits credits "2880:1120:0:190"; put credits $tmp/credits.png 1200 2400
 crop queue queue "840:570:2000:705"; put queue $tmp/queue.png 420 840

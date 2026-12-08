@@ -29,6 +29,23 @@ order = [id for id, _ in state["continue"]]
 
 def film(id): return next((media / "films").glob(f"{id}.m??"), None)
 
+# Music: the scores of four of the films (fetch.py puts them in music/<album>/NN.ext). Keys: artists 400+,
+# albums 420+, songs 500+, playlists 600+. Plays, ratings and playlists are invented (library.json).
+music = library["music"]; mstate = music["state"]
+artists = {a["id"]: a for a in music["artists"]}
+albums = {a["id"]: a for a in music["albums"]}
+akey = {id: 400 + n for n, id in enumerate(artists)}
+bkey = {id: 420 + n for n, id in enumerate(albums)}
+songs = {}  # key -> (album id, index, file)
+for id in albums:
+    folder = media / "music" / id
+    for n, f in enumerate(sorted(folder.iterdir()) if folder.exists() else [], 1):
+        if not f.name.startswith("."): songs[500 + len(songs)] = (id, n, f)
+skey = {(a, n): k for k, (a, n, _) in songs.items()}
+by_music = {**{v: ("artist", k) for k, v in akey.items()}, **{v: ("album", k) for k, v in bkey.items()}, **{k: ("track", k) for k in songs}}
+PLAYLIST = 600
+MIME = {"flac": "audio/flac", "ogg": "audio/ogg", "mp3": "audio/mpeg", "aif": "audio/aiff", "aiff": "audio/aiff"}
+
 @lru_cache(None)
 def probe(id):
     f = film(id)
@@ -106,6 +123,84 @@ def meta(id, full=False):
         out["Marker"] = marks
     return out
 
+@lru_cache(None)
+def sound(k):
+    f = songs[k][2]
+    d = json.loads(subprocess.run(["ffprobe", "-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", f], capture_output=True, text=True).stdout)
+    a = next(x for x in d["streams"] if x["codec_type"] == "audio")
+    tags = {k.lower(): v for k, v in {**d["format"].get("tags", {}), **a.get("tags", {})}.items()}
+    codec = {"pcm_s24be": "aiff", "pcm_s16be": "aiff", "vorbis": "vorbis"}.get(a["codec_name"], a["codec_name"])
+    depth = int(a.get("bits_per_raw_sample") or a.get("bits_per_sample") or 0) or None
+    return {"duration": int(float(d["format"]["duration"]) * 1000), "bitrate": int(int(d["format"].get("bit_rate", 0)) / 1000), "codec": codec,
+            "rate": int(a.get("sample_rate", 44100)), "depth": depth, "channels": int(a.get("channels", 2)), "title": tags.get("title"), "size": f.stat().st_size}
+
+def plays(album, n):
+    counts = mstate["plays"].get(album, [])
+    return counts[n - 1] if n <= len(counts) else 0
+def album_songs(id): return [k for k, (a, _, _) in songs.items() if a == id]
+def artist_albums(id): return [b for b, a in albums.items() if a["artist"] == id]
+def music_common(kind, k, title, thumb_key, art_of, added):
+    stamp = NOW - 20 * DAY
+    out = {"ratingKey": str(k), "key": f"/library/metadata/{k}" + ("/children" if kind != "track" else ""), "guid": f"plex://{kind}/d3m0{k:020d}", "type": kind,
+           "title": title, "summary": "", "thumb": f"/library/metadata/{thumb_key}/thumb/{stamp}", "art": f"/library/metadata/{thumb_key}/art/{stamp}",
+           "addedAt": added, "updatedAt": stamp, "librarySectionID": 3, "librarySectionTitle": "Music", "librarySectionKey": "/library/sections/3"}
+    return out
+
+def music_meta(k, full=False):
+    kind, id = by_music[k]
+    if kind == "artist":
+        a = artists[id]; bs = artist_albums(id)
+        out = music_common("artist", k, a["name"], k, a["artOf"], NOW - 70 * DAY)
+        out.update(summary=a["summary"], childCount=len(bs), Genre=[{"tag": g} for g in a["genres"]], titleSort=a["name"].split()[-1] + ", " + a["name"].split()[0])
+        if c := colours.get(id): out["UltraBlurColors"] = c
+        n = sum(plays(b, i) for b in bs for i in range(1, 30))
+        if n: out.update(viewCount=n, lastViewedAt=NOW - 3600 * (2 + min(mstate["recent"].index(b) for b in bs if b in mstate["recent"]) * 30))
+        return out
+    if kind == "album":
+        b = albums[id]; ak = akey[b["artist"]]; ks = album_songs(id)
+        out = music_common("album", k, b["title"], k, b["artOf"], NOW - (60 - list(albums).index(id) * 9) * DAY)
+        out.update(parentRatingKey=str(ak), parentKey=f"/library/metadata/{ak}", parentTitle=artists[b["artist"]]["name"], parentThumb=f"/library/metadata/{ak}/thumb/1",
+                   parentGuid=f"plex://artist/d3m0{ak:020d}", year=b["year"], originallyAvailableAt=f"{b['year']}-01-01", leafCount=len(ks), viewedLeafCount=sum(plays(id, songs[x][1]) > 0 for x in ks),
+                   studio="Blender Foundation", Genre=[{"tag": g} for g in b["genres"]], Format=[{"tag": "Album"}], Subformat=[], loudnessAnalysisVersion="2")
+        if c := colours.get(id): out["UltraBlurColors"] = c
+        n = sum(plays(id, songs[x][1]) for x in ks)
+        if n: out.update(viewCount=n, lastViewedAt=NOW - 3600 * (2 + mstate["recent"].index(id) * 30) if id in mstate["recent"] else NOW - 40 * DAY)
+        return out
+    id, n, f = songs[k]; b = albums[id]; bk = bkey[id]; ak = akey[b["artist"]]; snd = sound(k)
+    names = dict(b.get("files", []) and [(i + 1, t) for i, (_, t) in enumerate(b["files"])])
+    title = names.get(n) or snd["title"] or f.stem
+    out = music_common("track", k, title, bk, b["artOf"], NOW - (60 - list(albums).index(id) * 9) * DAY)
+    out.update(parentRatingKey=str(bk), grandparentRatingKey=str(ak), parentKey=f"/library/metadata/{bk}", grandparentKey=f"/library/metadata/{ak}",
+               parentGuid=f"plex://album/d3m0{bk:020d}", grandparentGuid=f"plex://artist/d3m0{ak:020d}",
+               parentTitle=b["title"], grandparentTitle=artists[b["artist"]]["name"], index=n, parentIndex=1, parentYear=b["year"], parentStudio="Blender Foundation",
+               parentThumb=f"/library/metadata/{bk}/thumb/1", grandparentThumb=f"/library/metadata/{ak}/thumb/1", grandparentArt=f"/library/metadata/{ak}/art/1",
+               duration=snd["duration"], musicAnalysisVersion="1", Genre=[{"tag": g} for g in b["genres"]])
+    if v := plays(id, n): out.update(viewCount=v, lastViewedAt=NOW - 3600 * (2 + (mstate["recent"].index(id) if id in mstate["recent"] else 9) * 30) - n * 400)
+    for i, r in mstate["rated"].get(id, []):
+        if i == n: out["userRating"] = r
+    ext = f.suffix[1:]
+    stream = {"id": k * 10, "streamType": 2, "selected": True, "codec": snd["codec"], "index": 0, "channels": snd["channels"], "bitrate": snd["bitrate"],
+              "samplingRate": snd["rate"], **({"bitDepth": snd["depth"]} if snd["depth"] else {}), "audioChannelLayout": "stereo",
+              "displayTitle": f"{snd['codec'].upper()} (Stereo)", "extendedDisplayTitle": f"{snd['codec'].upper()} (Stereo)"}
+    out["Media"] = [{"id": k, "duration": snd["duration"], "bitrate": snd["bitrate"], "audioChannels": snd["channels"], "audioCodec": snd["codec"], "container": ext,
+                     "Part": [{"id": k, "key": f"/library/parts/{k}/{NOW - 20 * DAY}/file.{ext}", "duration": snd["duration"], "file": f"/music/{b['title']}/{f.name}",
+                               "size": snd["size"], "container": ext, "Stream": [stream]}]}]
+    return out
+
+def playlist(n, full=False):
+    title, items = mstate["playlists"][n]
+    ks = [skey[(a, i)] for a, i in items if (a, i) in skey]
+    return {"ratingKey": str(PLAYLIST + n), "key": f"/playlists/{PLAYLIST + n}/items", "guid": f"com.plexapp.agents.none://d3m0-p{n}", "type": "playlist",
+            "title": title, "summary": "", "smart": False, "playlistType": "audio", "leafCount": len(ks), "duration": sum(sound(k)["duration"] for k in ks),
+            "composite": f"/playlists/{PLAYLIST + n}/composite/{NOW}", "addedAt": NOW - (20 + n * 6) * DAY, "updatedAt": NOW - (2 + n) * DAY}
+
+def playlist_items(n):
+    _, items = mstate["playlists"][n]
+    rows = []
+    for i, (a, x) in enumerate(items):
+        if (a, x) in skey: rows.append({**music_meta(skey[(a, x)]), "playlistItemID": 7000 + n * 100 + i})
+    return rows
+
 def episodes(show): return [i for i, t in titles.items() if t.get("show") == show]
 
 def season():
@@ -165,6 +260,11 @@ class Handler(BaseHTTPRequestHandler):
         m = re.search(r"/library/metadata/(\d+)/(thumb|art)", unquote(path))
         if not m: return self.send(b"", status=404)
         k, what = int(m[1]), m[2]
+        if k in by_music:
+            kind, id = by_music[k]
+            if kind == "track": id = songs[k][0]
+            of_ = (artists.get(id) or albums.get(id))["artOf"]
+            return self.file(media / "art" / (f"{of_}-art.jpg" if what == "art" else f"{id}-cover.jpg"), "image/jpeg")
         id = "caminandes" if k == SEASON else by_key.get(k)
         if not id: return self.send(b"", status=404)
         wide = titles[id]["type"] == "episode" or what == "art"
@@ -184,7 +284,12 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/library/sections":
             return self.box([{"key": k, "type": ty, "title": ti, "agent": f"tv.plex.agents.{ty}", "scanner": "Plex", "language": "en-US",
                               "uuid": f"d3m0-{k}", "updatedAt": NOW, "createdAt": NOW - 90 * DAY, "scannedAt": NOW, "content": True, "directory": True, "hidden": 0}
-                             for k, ty, ti in [("1", "movie", "Films"), ("2", "show", "Shows")]], "Directory", title1="Plex Library")
+                             for k, ty, ti in [("1", "movie", "Films"), ("2", "show", "Shows"), ("3", "artist", "Music")]], "Directory", title1="Plex Library")
+        if p == "/library/sections/3/all":
+            ty = q.get("type", ["8"])[0]
+            rows = [music_meta(k) for k, (kind, _) in by_music.items() if kind == {"8": "artist", "9": "album", "10": "track"}.get(ty)]
+            since = int(next((v[0] for k, v in q.items() if k.startswith("updatedAt")), "0") or 0)
+            return self.page([r for r in rows if r["updatedAt"] > since])
         if m := re.fullmatch(r"/library/sections/(\d+)/all", p):
             kind = {"1": "movie", "2": "show", "3": "season", "4": "episode"}.get(q.get("type", [""])[0], "movie" if m[1] == "1" else "show")
             rows = [season()] if kind == "season" else [meta(i) for i in of(kind)]
@@ -196,9 +301,17 @@ class Handler(BaseHTTPRequestHandler):
         if m := re.fullmatch(r"/library/collections/(\d+)/children", p): return self.page([meta(i) for i in state["collections"][int(m[1]) - 300][2]])
         if m := re.fullmatch(r"/library/metadata/([\d,]+)", p):
             ks = [int(x) for x in m[1].split(",")]
+            if any(k in by_music or k >= PLAYLIST for k in ks):
+                return self.box([music_meta(k, full=True) if k in by_music else playlist(k - PLAYLIST) for k in ks
+                                 if k in by_music or 0 <= k - PLAYLIST < len(mstate["playlists"])])
             return self.box([season() if k == SEASON else collection(k - 300) if 300 <= k < 400 else meta(by_key[k], full=True) for k in ks if k in by_key or k == SEASON or 300 <= k < 300 + len(state["collections"])])
         if m := re.fullmatch(r"/library/metadata/(\d+)/(children|allLeaves)", p):
             k = int(m[1])
+            if k in by_music:
+                kind, id = by_music[k]
+                if kind == "artist" and m[2] == "children": return self.page([music_meta(bkey[b]) for b in artist_albums(id)])
+                if kind == "artist": return self.page([music_meta(x) for b in artist_albums(id) for x in album_songs(b)])
+                return self.page([music_meta(x, full=True) for x in album_songs(id)])
             if m[2] == "children" and by_key.get(k) == "caminandes": return self.page([season()])
             return self.page([meta(i) for i in episodes("caminandes")])
         if m := re.fullmatch(r"/library/metadata/(\d+)/related", p):
@@ -208,19 +321,37 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/hubs/continueWatching/items": return self.page([meta(i) for i in order])
         if p == "/hubs": return self.box([hub("home.continue", "Continue Watching", order), hub("home.movies.recent", "Recently Added Films", newest("movie"), "movie"),
                                           hub("home.television.recent", "Recently Added Shows", of("show"), "show")], "Hub")
+        if p == "/hubs/sections/3":
+            recent = [bkey[b] for b in mstate["recent"]]
+            new = sorted(bkey.values(), key=lambda k: -music_meta(k)["addedAt"])
+            def mhub(id, title, ks, kind): return {"hubIdentifier": id, "key": f"/hubs/{id}", "title": title, "type": kind, "size": len(ks), "more": False,
+                                                   "promoted": True, "Metadata": [music_meta(k) for k in ks]}
+            return self.box([mhub("music.recent.played", "Recently Played", recent, "album"), mhub("music.recent.added", "Recently Added", new, "album"),
+                             mhub("music.artists", "Artists", list(akey.values()), "artist")], "Hub")
         if p.startswith("/hubs/sections/"):
             ids = newest("movie") if p.endswith("/1") else of("show")
             return self.box([hub(f"recent.{p[-1]}", "Recently Added", ids)], "Hub")
         if p == "/hubs/search":
             s = q.get("query", [""])[0].lower()
-            return self.box([hub("movie", "Films", [i for i in of("movie") if s in titles[i]["title"].lower()], "movie"),
+            def found(kind): return [music_meta(k) for k, (kd, _) in by_music.items() if kd == kind and s in music_meta(k)["title"].lower()]
+            return self.box([{"hubIdentifier": kd, "type": kd, "title": t, "size": len(r), "Metadata": r} for kd, t, r in
+                             [("artist", "Artists", found("artist")), ("album", "Albums", found("album")), ("track", "Songs", found("track"))] if r] +
+                            [hub("movie", "Films", [i for i in of("movie") if s in titles[i]["title"].lower()], "movie"),
                              hub("show", "Shows", [i for i in of("show") if s in titles[i]["title"].lower()], "show")], "Hub")
         if p == "/photo/:/transcode": return self.picture(q.get("url", [""])[0])
         if re.fullmatch(r"/library/metadata/\d+/(thumb|art)(/\d+)?", p): return self.picture(p)
+        if (m := re.fullmatch(r"/library/parts/(\d+)/\d+/file\.(\w+)", p)) and int(m[1]) in songs:
+            return self.file(songs[int(m[1])][2], MIME.get(m[2], "application/octet-stream"))
         if m := re.fullmatch(r"/library/parts/(\d+)/\d+/file\.\w+", p):
             f = film(by_key.get(int(m[1]), "-"))
             return self.file(f, "video/x-matroska") if f else self.send(b"", status=404)
-        if p == "/playlists": return self.page([])
+        if p == "/playlists":
+            return self.page([playlist(n) for n in range(len(mstate["playlists"]))] if q.get("playlistType", ["audio"])[0] == "audio" else [])
+        if m := re.fullmatch(r"/playlists/(\d+)", p): return self.box([playlist(int(m[1]) - PLAYLIST)])
+        if m := re.fullmatch(r"/playlists/(\d+)/items", p): return self.page(playlist_items(int(m[1]) - PLAYLIST))
+        if m := re.fullmatch(r"/playlists/(\d+)/composite/\d+", p):
+            first = mstate["playlists"][int(m[1]) - PLAYLIST][1][0][0]
+            return self.file(media / "art" / f"{first}-cover.jpg", "image/jpeg")
         self.send(b'{"MediaContainer":{"size":0}}', status=200 if p.startswith("/hubs") or p.endswith(("/posters", "/arts")) else 404)
 
 if __name__ == "__main__":
