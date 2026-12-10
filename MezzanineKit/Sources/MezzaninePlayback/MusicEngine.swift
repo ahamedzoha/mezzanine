@@ -140,8 +140,8 @@ public final class MusicEngine {
         /// The render time the player reported when it was last started: it belongs to the run
         /// before, and says nothing about this one.
         var staleRenderSample: AVAudioFramePosition?
-        /// Connected while the engine ran, at this host time: until the deck renders again its
-        /// clock is the old format's, and nothing can be timed against it.
+        /// Connected while the engine ran: until the deck renders something due after this host
+        /// time its clock is the old format's, and nothing can be timed against it.
         var awaitsRenderSince: UInt64?
         init(gain: AVAudioUnitEffect, control: DeckGainControl) {
             self.gain = gain
@@ -1204,7 +1204,18 @@ public final class MusicEngine {
         try engine.connectNodes(deck.player, to: deck.gain, format: format)
         try engine.connectNodes(deck.gain, to: deck.mixer, format: format)
         deck.connectedFormat = format
-        deck.awaitsRenderSince = engine.isRunning ? mach_absolute_time() : nil
+        deck.awaitsRenderSince = engine.isRunning ? settledHostTime(deck) : nil
+    }
+
+    /// A host time only audio rendered after now can be due at. A render's host time is when it
+    /// is heard, so what was rendered before a connection is already due after it: the old
+    /// clock's last word would pass for the new one's, and a song timed by it starts seconds off
+    /// (silent until then, or at once).
+    private func settledHostTime(_ deck: Deck) -> UInt64 {
+        let rendered = [deck.player.lastRenderTime, isLive ? engine.outputNode.lastRenderTime : nil]
+            .compactMap { $0 }.filter(\.isHostTimeValid).map(\.hostTime)
+        // And past a render under way meanwhile.
+        return max(mach_absolute_time(), rendered.max() ?? 0) + AVAudioTime.hostTime(forSeconds: 0.05)
     }
 
     /// The graph's format is part of its connections: another output rate means connecting it

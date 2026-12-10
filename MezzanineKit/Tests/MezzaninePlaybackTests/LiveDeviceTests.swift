@@ -245,6 +245,47 @@ import MezzanineKit
         #expect(abs(cAfter - (8 - 2 * overlap)) < 0.02)
     }
 
+    /// A playlist of mixed rates: the idle deck keeps changing rate just before a song is timed
+    /// on it. Every song must be sounding as it becomes the current one (one timed by the old
+    /// rate's clock stayed silent at 0:00 for seconds, or had long begun).
+    @Test(arguments: [[48_000.0, 96_000, 44_100, 44_100, 96_000], [44_100, 44_100, 96_000, 48_000, 44_100]], [true, false])
+    func everySongOfAMixedRatePlaylistStartsOnTime(rates: [Double], crossfading: Bool) async throws {
+        let run = try Run()
+        let files = try AudioFiles()
+        let seconds = 6.0
+        let songs = try rates.enumerated().map { index, rate in
+            EngineRig.request("S\(index)", try files.level("s\(index)", left: 0.3, right: 0.3, seconds: seconds, rate: rate),
+                              seconds: seconds, gain: -Double(index % 2),
+                              join: crossfading ? EngineRig.fade(1, outgoing: seconds) : .gapless)
+        }
+        let events = run.events, engine = run.engine
+        // Where each song was as it became current, and half a second on.
+        var atStart: [Double] = [], halfASecondOn: [Double] = []
+        engine.onEvent = { event in
+            events.add(event)
+            switch event {
+            case .trackStarted:
+                atStart.append(engine.position)
+                Task {
+                    try? await Task.sleep(for: .seconds(0.5))
+                    halfASecondOn.append(engine.position)
+                }
+            case .needsNext:
+                let next = atStart.count
+                Task { if next < songs.count { engine.enqueueNext(songs[next]) } }
+            default: break
+            }
+        }
+        try await engine.play(songs[0])
+        try await wait(seconds * Double(songs.count) + 1)
+        engine.stop()
+        print("XFADE live mixed rates (\(crossfading ? "crossfade" : "plain")): positions at start \(atStart), half a second on \(halfASecondOn)")
+        #expect(atStart.count == songs.count)
+        #expect(halfASecondOn.count == songs.count)
+        #expect(atStart.allSatisfy { $0 < 0.2 })
+        #expect(halfASecondOn.allSatisfy { $0 > 0.3 && $0 < 0.8 })
+    }
+
     /// Reads only: nothing is set.
     @Test func theDefaultOutputReportsItsRates() throws {
         let devices = CoreAudioRateDevices()

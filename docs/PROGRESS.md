@@ -1,6 +1,11 @@
 # Progress
 
-## Where things stand (2026-12-02: 1.8.0 released, Music M8 shipped)
+## Where things stand (2026-12-10: 1.8.1, Music M8 shipped in 1.8.0)
+
+1.8.1 fixes songs stuck silent at 0:00 in mixed-rate playlists: an idle deck that had just changed
+rate was timed by its old clock, because a render's host time lies in the future
+(`MusicEngine.settledHostTime`). Regression test, on the real device and muted:
+`MEZZANINE_LIVE_AUDIO=1 swift test --filter everySongOfAMixedRatePlaylist`.
 
 Done and installed: M1–M9, M11–M13, multi-source Find Subtitles, app icon, stability sweep,
 picture size, prewarm, mini player, new-episode notifications, Google Cast, full-screen chrome

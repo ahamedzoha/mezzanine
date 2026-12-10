@@ -3,6 +3,11 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.8.1 — 2026-12-10
+
+- Fixed: in a playlist of songs at different sample rates, the next song could sit silent at 0:00
+  until you moved the seek bar, or come in too early.
+
 ## 1.8.0 — 2026-12-02
 
 - **Discover** (Music ▸ Discover, ⌃⌘D), with Aurral added in Settings ▸ Services:
