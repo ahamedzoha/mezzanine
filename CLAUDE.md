@@ -130,6 +130,8 @@ logs instead of sending; `-ScrobbleTrace YES` prints `SCROBBLE` decisions. Captu
 `-ServicesSheet listenBrainz|lastFM`. Submissions are public history: never send a real listen without a throwaway account
 or the owner's go-ahead.
 
+Vorbis: the track cache keeps a float CAF decoded in order (`DecodedCopy`; `AVAudioFile` seeks in Vorbis land up to 1024 frames late), so it plays on the native deck.
+
 Loudness: songs Plex hasn't analyzed are measured from the cached file (`LoudnessMeter`, BS.1770; kept in
 `Loudness-<server>.json` next to the track cache; Debug prints `MUSIC LEVEL …` and the start gain). Compare with Plex:
 `MEZZANINE_LOUDNESS_DIR=<dir of files> swift test -c release --filter LoudnessLiveCheck`. Boost (Settings ▸ Sound):

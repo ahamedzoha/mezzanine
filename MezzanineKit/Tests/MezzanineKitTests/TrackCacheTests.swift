@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import MezzanineKit
@@ -135,6 +136,36 @@ final class FakeFileServer: URLProtocol, @unchecked Sendable {
     }
 
     func bytes(_ n: Int) -> Data { Data((0..<n).map { UInt8($0 % 251) }) }
+
+    @Test func keepsADecodedCopyInsteadOfTheVorbisDownload() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: try Data(contentsOf: DecodedCopyTests.tonesURL()))
+        var vorbis = source(40, ext: "ogg")
+        vorbis.decodesToPCM = true
+        let url = try await cache.fetch(vorbis)
+        #expect(url.lastPathComponent == "40.caf")
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.fileFormat.commonFormat == .pcmFormatFloat32)
+        #expect(file.length == 132_300)
+        // Only the copy is left, and it's what the next play finds.
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(names == ["40.caf"])
+        #expect(await cache.cachedFile(partID: 40) == url)
+        #expect(await cache.readiness(partID: 40) == .complete)
+    }
+
+    @Test func aDownloadThatWontDecodeIsDroppedAndNotRetried() async throws {
+        let (cache, dir) = try makeCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        FakeFileServer.reset(body: bytes(20_000))
+        var vorbis = source(41, ext: "ogg")
+        vorbis.decodesToPCM = true
+        await #expect(throws: TrackCacheError.undecodable) { try await cache.fetchForPlayback(vorbis, attempts: 3, patience: .seconds(5)) }
+        #expect(FakeFileServer.requests.count == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
+        #expect(await cache.readiness(partID: 41) == .missing)
+    }
 
     @Test func downloadsWholeFileWithTheTokenAsAHeaderOnly() async throws {
         let (cache, dir) = try makeCache()

@@ -8,13 +8,16 @@ public enum TrackCacheError: Error, Sendable, Equatable {
     case cancelled
     /// Further attempts did not finish while someone could still wait for them.
     case tooSlow
+    /// The download was whole but its decoded copy couldn't be made (`Source.decodesToPCM`).
+    case undecodable
 }
 
 /// Music files on disk, fetched whole and kept for the next play.
 ///
 /// `MusicEngine` reads complete local files (gapless joins and exact seeks need the whole
 /// file), so every track goes through here first: a ranged download with the Plex token as a
-/// header, written to `<partID>.part` and renamed to `<partID>.<ext>` when it is whole.
+/// header, written to `<partID>.part` and renamed to `<partID>.<ext>` when it is whole (or, for a
+/// `decodesToPCM` source, decoded into `<partID>.caf` and dropped).
 /// A part file left by an interrupted download is resumed with a `Range` request. Completed
 /// files are kept up to `limitBytes` (4 GB), the least recently used going first; tracks the
 /// player still needs are pinned.
@@ -34,12 +37,17 @@ public actor TrackCache {
         /// Plex headers including `X-Plex-Token` (never in the URL).
         public var headers: [String: String]
         public var fileExtension: String
+        /// Kept as a float CAF decoded from the download (`DecodedCopy`), not as downloaded: for
+        /// codecs the native deck can't seek exactly (`MusicRoute.needsDecodedCopy`).
+        public var decodesToPCM: Bool
 
-        public init(partID: Int, url: URL, headers: [String: String], fileExtension: String) {
+        public init(partID: Int, url: URL, headers: [String: String], fileExtension: String,
+                    decodesToPCM: Bool = false) {
             self.partID = partID
             self.url = url
             self.headers = headers
             self.fileExtension = fileExtension.isEmpty ? "audio" : fileExtension.lowercased()
+            self.decodesToPCM = decodesToPCM
         }
     }
 
@@ -92,7 +100,9 @@ public actor TrackCache {
 
     // MARK: Reading state
 
-    private func finalURL(_ source: Source) -> URL { directory.appendingPathComponent("\(source.partID).\(source.fileExtension)") }
+    private func finalURL(_ source: Source) -> URL {
+        directory.appendingPathComponent("\(source.partID).\(source.decodesToPCM ? "caf" : source.fileExtension)")
+    }
     private func partURL(_ partID: Int) -> URL { directory.appendingPathComponent("\(partID).part") }
 
     private func completeFile(partID: Int) -> URL? {
@@ -198,6 +208,7 @@ public actor TrackCache {
             // Asking again changes nothing for an HTTP error; a cancelled download was unwanted.
             if failure is CancellationError { break }
             if case TrackCacheError.http = failure { break }
+            if case TrackCacheError.undecodable = failure { break }
             guard ContinuousClock.now < deadline else { break }
             do {
                 return try await withThrowingTaskGroup(of: URL.self) { group in
@@ -324,7 +335,26 @@ public actor TrackCache {
         }
         let final = finalURL(source)
         try? fm.removeItem(at: final)
-        try fm.moveItem(at: part, to: final)
+        if source.decodesToPCM {
+            // Decoded beside the cache (the temporary folder is on the same volume), so a copy cut
+            // short by a quit is never taken for a whole one; the download stays until it's done.
+            let decoding = fm.temporaryDirectory.appendingPathComponent("decoding-\(source.partID)-\(UUID().uuidString).caf")
+            let decode = Task.detached(priority: .userInitiated) { try DecodedCopy.write(from: part, to: decoding) }
+            do {
+                _ = try await withTaskCancellationHandler { try await decode.value } onCancel: { decode.cancel() }
+            } catch is CancellationError {
+                try? fm.removeItem(at: decoding)
+                throw CancellationError()
+            } catch {
+                try? fm.removeItem(at: decoding)
+                try? fm.removeItem(at: part)
+                throw TrackCacheError.undecodable
+            }
+            try fm.moveItem(at: decoding, to: final)
+            try? fm.removeItem(at: part)
+        } else {
+            try fm.moveItem(at: part, to: final)
+        }
         try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: final.path)
         totals[source.partID] = nil
         trim()

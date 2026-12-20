@@ -33,9 +33,9 @@ import MezzanineKit
 /// - Match source sample rate (`matchesSampleRate`) switches the output device between tracks
 ///   and rebuilds the graph at its rate. A follower that needs another rate is not scheduled:
 ///   the current track ends, the device switches, the next starts.
-/// - Anything `AVAudioFile` refuses, and Vorbis, WMA and surround, plays on `EngineDeck`.
-///   Joins to and from it are plain (not gapless, no crossfade), and the equalizer doesn't
-///   reach it.
+/// - Anything `AVAudioFile` refuses, and WMA and surround, plays on `EngineDeck`. Joins to and
+///   from it are plain (not gapless, no crossfade), and the equalizer, the boost and the spectrum
+///   don't reach it. Vorbis plays here from the cache's decoded copy (`DecodedCopy`).
 ///
 /// macOS 27 deprecates `connect(_:to:format:)` and `play()` / `play(at:)`; see
 /// `AudioGraphCompat.swift` for how the macOS 26 target stays warning-free.

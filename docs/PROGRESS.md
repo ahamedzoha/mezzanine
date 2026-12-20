@@ -1,6 +1,18 @@
 # Progress
 
-## Where things stand (2026-12-20: 1.8.2, Music M8 shipped in 1.8.0)
+## Where things stand (2026-12-20: 1.8.3, Music M8 shipped in 1.8.0)
+
+1.8.3 moves Ogg Vorbis (94 library songs) from `EngineDeck` to the native deck. The M0 note "seeks 896
+frames off" was a single sample: measured against ffmpeg on 39 library files, `AVAudioFile` decodes
+Vorbis exactly in order (the same 128-frame start in every file, exact length), but a seek lands 128,
+576 or 1024 frames late depending on the block there, so no constant fixes it. `TrackCache` now keeps
+a `decodesToPCM` source (`MusicRoute.needsDecodedCopy`) as `<partID>.caf`, 32-bit float decoded in
+order by `DecodedCopy` (ExtAudioFile: `AVAudioFile.read` drops the last read past a file's real end,
+and decoded Vorbis peaks reach 1.23, so no integer format). Cost: ~21 MB per minute in the 4 GB cache;
+decode 0.3–0.7 s per song. A copy that fails throws `TrackCacheError.undecodable` (not retried) and
+the song streams on `EngineDeck`. Found from the owner's "why no visualizer" on a Vorbis song: the
+spectrum tap, the equalizer and the boost (engine deck volume caps at 1) never reached that deck.
+WMA (11) and E-AC-3 / surround (24) still play there.
 
 1.8.2 (from the 2026-12-20 music pipeline check): listens carry a MusicBrainz `recording_mbid`
 (kit `MusicBrainzLookup`: Plex's `mbid://` track guid is a release-track id, so it reads the

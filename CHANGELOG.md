@@ -3,6 +3,14 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.8.3 — 2026-12-20
+
+- Ogg Vorbis songs now play like the rest of your music: the visualizer in Now Playing, the
+  equalizer, your volume boost, crossfades and gapless joins all reach them, and the seek bar lands
+  exactly. Before, they played on a separate decoder that none of that reached. The first play of
+  each Vorbis song takes about a second longer while Mezzanine decodes it, and its decoded copy
+  takes more room in the music cache.
+
 ## 1.8.2 — 2026-12-20
 
 - Fixed: songs whose cover was added on the server after Mezzanine first saw them played with a

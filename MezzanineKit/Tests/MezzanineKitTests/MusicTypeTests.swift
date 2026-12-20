@@ -243,13 +243,22 @@ import Testing
 }
 
 @Suite struct MusicRouteTests {
+    @Test func onlyVorbisIsKeptDecoded() {
+        #expect(MusicRoute.needsDecodedCopy(codec: "vorbis"))
+        #expect(MusicRoute.needsDecodedCopy(codec: "Vorbis"))
+        #expect(!MusicRoute.needsDecodedCopy(codec: "flac"))
+        #expect(!MusicRoute.needsDecodedCopy(codec: "mp3"))
+        #expect(!MusicRoute.needsDecodedCopy(codec: nil))
+    }
+
     @Test func routesByCodecAndChannels() {
         #expect(MusicRoute.choose(codec: "flac", channels: 2) == .native)
         #expect(MusicRoute.choose(codec: "FLAC", channels: 1) == .native)
         #expect(MusicRoute.choose(codec: "mp3", channels: 2) == .native)
         #expect(MusicRoute.choose(codec: "aac", channels: 2) == .native)
         #expect(MusicRoute.choose(codec: "alac", channels: 2) == .native)
-        #expect(MusicRoute.choose(codec: "vorbis", channels: 2) == .engine)
+        #expect(MusicRoute.choose(codec: "vorbis", channels: 2) == .native)
+        #expect(MusicRoute.choose(codec: "vorbis", channels: 6) == .engine)
         #expect(MusicRoute.choose(codec: "wmav2", channels: 2) == .engine)
         #expect(MusicRoute.choose(codec: "eac3", channels: 6) == .engine)
         #expect(MusicRoute.choose(codec: "flac", channels: 6) == .engine)

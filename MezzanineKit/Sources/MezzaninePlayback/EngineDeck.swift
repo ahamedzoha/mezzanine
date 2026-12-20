@@ -6,9 +6,9 @@ import MezzanineKit
 /// The music engine's second deck: an AetherEngine instance of its own (never
 /// `MezzaninePlayer.shared`, which belongs to films) that streams a file from the server.
 ///
-/// It plays what the native deck decodes badly or not at all: Vorbis (seeks 896 frames off on
-/// `AVAudioFile`), WMA (will not open), E-AC-3 / 5.1, anything `AVAudioFile` refuses, and a
-/// first track whose download is not ready in time. Joins to and from this deck are not
+/// It plays what the native deck decodes badly or not at all: WMA (will not open), E-AC-3 / 5.1,
+/// anything `AVAudioFile` refuses, and a first track whose download is not ready in time (Vorbis
+/// included: the native deck plays it from a decoded copy, `DecodedCopy`). Joins to and from this deck are not
 /// gapless (the engine loads one source at a time).
 ///
 /// It never touches system Now Playing: `ownsAudioNowPlaying` stays false, so the engine plans

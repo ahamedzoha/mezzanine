@@ -75,8 +75,8 @@ private extension QueuedTrack {
     @Test func filtersToNativeWithPartIDAndPartKeyAndDeduplicatesByPartID() {
         let current = QueuedTrack.invented(ratingKey: "1", albumKey: "A", partID: 1, partKey: "/p/1")
         let upNext = [
-            // Engine route (vorbis) -> skipped
-            QueuedTrack.invented(ratingKey: "2", albumKey: "A", partID: 2, partKey: "/p/2", codec: "vorbis"),
+            // Engine route (WMA) -> skipped
+            QueuedTrack.invented(ratingKey: "2", albumKey: "A", partID: 2, partKey: "/p/2", codec: "wmav2"),
             // Surround (>2 ch) -> engine route -> skipped
             QueuedTrack.invented(ratingKey: "3", albumKey: "A", partID: 3, partKey: "/p/3", codec: "flac", channels: 6),
             // Missing partID -> skipped

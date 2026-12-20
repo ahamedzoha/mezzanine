@@ -34,7 +34,7 @@ enum LabMusicRunner {
         MusicCase(id: "aac", note: "AAC — native gapless") {
             $0.codec?.lowercased() == "aac"
         },
-        MusicCase(id: "vorbis", note: "Vorbis — EngineDeck fallback") {
+        MusicCase(id: "vorbis", note: "Vorbis — native, from a decoded copy") {
             $0.codec?.lowercased() == "vorbis"
         },
         MusicCase(id: "eac3-surround", note: "E-AC-3 / surround — EngineDeck fallback") {
@@ -130,7 +130,8 @@ enum LabMusicRunner {
         var fileURL: URL?
         if route == .native, let partID = track.partID {
             let ext = (partKey as NSString).pathExtension
-            let source = TrackCache.Source(partID: partID, url: streamURL, headers: client.requestHeaders, fileExtension: ext)
+            let source = TrackCache.Source(partID: partID, url: streamURL, headers: client.requestHeaders, fileExtension: ext,
+                                           decodesToPCM: MusicRoute.needsDecodedCopy(codec: track.codec))
             fileURL = try await cache.fetch(source)
         }
         return MusicTrackRequest(track: track, route: route, fileURL: fileURL, streamURL: streamURL,

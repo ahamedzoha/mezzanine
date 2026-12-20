@@ -690,7 +690,8 @@ final class MusicSession {
         guard let partID = track.partID, let partKey = track.partKey,
               let url = client.urls.part(key: partKey) else { return nil }
         return TrackCache.Source(partID: partID, url: url, headers: client.requestHeaders,
-                                 fileExtension: (partKey as NSString).pathExtension)
+                                 fileExtension: (partKey as NSString).pathExtension,
+                                 decodesToPCM: MusicRoute.needsDecodedCopy(codec: track.codec))
     }
 
     /// What the engine needs to play `track`. When someone is waiting for it, a native track
