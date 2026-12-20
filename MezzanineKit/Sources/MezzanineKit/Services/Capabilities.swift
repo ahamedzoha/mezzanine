@@ -11,15 +11,19 @@ public struct Listen: Sendable, Hashable, Codable {
     public var trackNumber: Int?
     /// When the song started playing.
     public var startedAt: Date
+    /// The MusicBrainz recording, when Plex matched the song and MusicBrainz answered
+    /// (`MusicBrainzLookup`). Listens queued before this existed decode without it.
+    public var recordingMBID: String?
 
     public init(title: String, artist: String, album: String, duration: TimeInterval,
-                trackNumber: Int? = nil, startedAt: Date) {
+                trackNumber: Int? = nil, startedAt: Date, recordingMBID: String? = nil) {
         self.title = title
         self.artist = artist
         self.album = album
         self.duration = duration
         self.trackNumber = trackNumber
         self.startedAt = startedAt
+        self.recordingMBID = recordingMBID
     }
 
     public init(_ track: QueuedTrack, startedAt: Date) {

@@ -133,8 +133,17 @@ final class DiscoverStore {
         async let mixAnswer = attempt { try await client.madeForYou() }
         async let feedbackAnswer = attempt { try await client.feedback() }
         async let blockedAnswer = attempt { try await client.blockedTags() }
-        let (f, c, m, fb, bt) = await (feedAnswer, chartAnswer, mixAnswer, feedbackAnswer, blockedAnswer)
+        async let meAnswer = attempt { try await client.check() }
+        let (f, c, m, fb, bt, me) = await (feedAnswer, chartAnswer, mixAnswer, feedbackAnswer, blockedAnswer, meAnswer)
         guard asked == generation else { return }
+        // The admin key answers every call with nobody's (empty) recommendations: say why instead.
+        if case .failure(let error) = me, let refusal = error as? ServiceError,
+           refusal == .refused(AurralClient.sharedKeyMessage) {
+            feed = nil; charts = nil; madeForYou = nil; feedback = []; blockedTags = []
+            loadedFor = nil
+            phase = .failed(AurralClient.sharedKeyMessage + ".")
+            return
+        }
         switch f {
         case .success(let value):
             feed = value

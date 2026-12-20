@@ -87,6 +87,7 @@ public struct LastFMClient: ScrobbleProvider {
             if !listen.album.isEmpty { params["album[\(i)]"] = listen.album }
             if listen.duration > 0 { params["duration[\(i)]"] = String(Int(listen.duration.rounded())) }
             if let number = listen.trackNumber { params["trackNumber[\(i)]"] = String(number) }
+            if let recording = listen.recordingMBID { params["mbid[\(i)]"] = recording }
             params["chosenByUser[\(i)]"] = "1"
         }
         return params

@@ -202,7 +202,11 @@ extension LibraryStore {
         return await Task.detached(priority: .userInitiated) {
             items.compactMap { item in
                 let detail = index.flatMap { try? $0.musicDetail(item.ratingKey) }
-                return QueuedTrack(detail ?? item)
+                guard var track = QueuedTrack(detail ?? item) else { return nil }
+                // The index keeps a song's detail from when it was indexed; the item on screen is
+                // newer, so its cover wins (art added on the server later shows in the player too).
+                if let fresh = item.parentThumb ?? item.thumb { track.thumb = fresh }
+                return track
             }
         }.value
     }

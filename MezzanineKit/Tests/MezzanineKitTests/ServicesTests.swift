@@ -271,6 +271,149 @@ import Testing
         await #expect(throws: ServiceError.status(503)) { try await client.submit([Self.listen]) }
         #expect(LastFMClient.scrobbleParameters(Array(repeating: Self.listen, count: 60)).keys.filter { $0.hasPrefix("track[") }.count == 50)
     }
+
+    // MARK: MusicBrainz recording
+
+    static let recordingID = "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0"
+
+    @Test func listensCarryTheRecordingWhenKnown() async throws {
+        var listen = Self.listen
+        let client = ListenBrainzClient(base: URL(string: "https://lb.example")!, token: "t", http: Self.http(Recorder([])), clientVersion: "9.9")
+        let bare = try #require((client.payload(listen, timestamped: true)["track_metadata"] as? [String: Any])?["additional_info"] as? [String: Any])
+        #expect(bare["recording_mbid"] == nil)
+        #expect(LastFMClient.scrobbleParameters([listen])["mbid[0]"] == nil)
+
+        listen.recordingMBID = Self.recordingID
+        let info = try #require((client.payload(listen, timestamped: true)["track_metadata"] as? [String: Any])?["additional_info"] as? [String: Any])
+        #expect(info["recording_mbid"] as? String == Self.recordingID)
+        #expect(LastFMClient.scrobbleParameters([listen])["mbid[0]"] == Self.recordingID)
+    }
+
+    /// Listens queued by an older build (no recording) still decode.
+    @Test func queuedListensWithoutARecordingDecode() throws {
+        let old = #"[{"title":"Paper Lanterns","artist":"The Harbour Lights","album":"Low Tide Hours","duration":239.4,"startedAt":800000000}]"#
+        let listens = try JSONDecoder().decode([Listen].self, from: Data(old.utf8))
+        #expect(listens.first?.title == "Paper Lanterns" && listens.first?.recordingMBID == nil)
+    }
+}
+
+/// MusicBrainz: invented ids only.
+@Suite struct MusicBrainzLookupTests {
+    typealias R = ServicesTests.Recorder
+    static let track = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+    static let sibling = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    static let recording = "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0"
+    static let siblingRecording = "1e2d3c4b-5a69-4877-a6b5-c4d3e2f1a0b9"
+    static let other = "99999999-8888-4777-8666-555555555555"
+    static let release = "12345678-9abc-4def-8123-456789abcdef"
+
+    static func lookup(_ r: R, attempts: Int = 3) -> MusicBrainzLookup {
+        MusicBrainzLookup(base: URL(string: "https://mb.example/ws/2/")!, http: ServicesTests.http(r),
+                          spacing: .zero, retryPause: .zero, attempts: attempts)
+    }
+
+    static func search(_ recordings: [[String: Any]]) -> ServiceHTTP.Response {
+        ServicesTests.json(["count": recordings.count, "recordings": recordings])
+    }
+
+    static func recordingRow(_ id: String, score: Int = 100, tracks: [String]) -> [String: Any] {
+        ["id": id, "score": score, "title": "Paper Lanterns",
+         "releases": [["id": "r", "media": [["position": 1, "track": tracks.map { ["id": $0, "number": "3"] }]]]]]
+    }
+
+    static func releaseAnswer(_ tracks: [(String, String)], titles: [String] = []) -> ServiceHTTP.Response {
+        let rows: [[String: Any]] = tracks.enumerated().map { i, t in
+            let title = i < titles.count ? titles[i] : "Song \(i + 1)"
+            return ["id": t.0, "number": String(i + 1), "position": i + 1, "title": title, "recording": ["id": t.1, "title": title]]
+        }
+        return ServicesTests.json(["id": release, "title": "Low Tide Hours", "media": [["position": 1, "tracks": rows]]])
+    }
+
+    static let busy = ServiceHTTP.Response(data: Data("The MusicBrainz web server is currently busy.".utf8), status: 503)
+
+    @Test func readsTheAlbumsReleaseOnceForEverySong() async throws {
+        let r = R([Self.releaseAnswer([(Self.track.uppercased(), Self.recording.uppercased()), (Self.sibling, Self.siblingRecording)])])
+        let lookup = Self.lookup(r)
+        #expect(await lookup.recording(forTrack: Self.track, release: Self.release) == Self.recording)
+        #expect(await lookup.recording(forTrack: Self.sibling, release: Self.release) == Self.siblingRecording)
+        #expect(r.requests.count == 1)
+        let url = try #require(r.requests.first?.url)
+        #expect(url.path == "/ws/2/release/\(Self.release)")
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(query.contains(URLQueryItem(name: "inc", value: "recordings")) && query.contains(URLQueryItem(name: "fmt", value: "json")))
+    }
+
+    @Test func searchesWhenTheReleaseDoesNotListTheTrack() async throws {
+        let r = R([Self.releaseAnswer([(Self.sibling, Self.siblingRecording)]),
+                   Self.search([Self.recordingRow(Self.other, score: 100, tracks: ["x"]),
+                                Self.recordingRow(Self.recording.uppercased(), score: 90, tracks: [Self.track])])])
+        #expect(await Self.lookup(r).recording(forTrack: Self.track.uppercased(), release: Self.release) == Self.recording)
+        let url = try #require(r.requests.last?.url)
+        #expect(url.path == "/ws/2/recording")
+        #expect((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).contains(URLQueryItem(name: "query", value: "tid:\(Self.track)")))
+    }
+
+    @Test func followsAMergedReleaseRedirect() async {
+        let moved = ServiceHTTP.Response(data: Data(), status: 301, headers: ["Location": "/ws/2/release/\(Self.other)?inc=recordings&fmt=json"])
+        let r = R([moved, Self.releaseAnswer([(Self.track, Self.recording)])])
+        #expect(await Self.lookup(r).recording(forTrack: Self.track, release: Self.release) == Self.recording)
+        #expect(r.requests.last?.url?.path == "/ws/2/release/\(Self.other)")
+    }
+
+    /// A merged release answers with the survivor, whose track ids are new: the song is found by
+    /// position, only when the title agrees.
+    @Test func findsAStaleTrackByPositionWhenTheTitleAgrees() async {
+        let survivor = Self.releaseAnswer([(Self.other, Self.siblingRecording), (Self.sibling, Self.recording)],
+                                          titles: ["Harbour Lights", "Paper Lanterns (feat. Low Tide)"])
+        let found = R([survivor])
+        #expect(await Self.lookup(found).recording(forTrack: Self.track, release: Self.release,
+                                                   position: .init(disc: 1, number: 2), title: "Paper Lanterns") == Self.recording)
+        #expect(found.requests.count == 1)
+
+        let differs = R([survivor, Self.search([])])
+        #expect(await Self.lookup(differs).recording(forTrack: Self.track, release: Self.release,
+                                                     position: .init(disc: 1, number: 1), title: "Paper Lanterns") == nil)
+        #expect(differs.requests.last?.url?.path == "/ws/2/recording")
+    }
+
+    @Test func titlesCompareWithoutCaseAccentsOrPunctuation() {
+        #expect(MusicBrainzLookup.sameTitle("Nuvole bianche", "Nuvole Bianche"))
+        #expect(MusicBrainzLookup.sameTitle("Vladimir’s Blues", "Vladimir's Blues"))
+        #expect(MusicBrainzLookup.sameTitle("Café", "Cafe (Live)"))
+        #expect(!MusicBrainzLookup.sameTitle("Dream 3", "Dream 13"))
+        #expect(!MusicBrainzLookup.sameTitle("", "Anything"))
+    }
+
+    @Test func refusesGuessesAndMalformedIDs() async {
+        // Recordings that don't list the track: no answer rather than a wrong one.
+        let r = R([Self.search([Self.recordingRow(Self.other, tracks: ["x"]), Self.recordingRow(Self.recording, tracks: ["y"])])])
+        #expect(await Self.lookup(r).recording(forTrack: Self.track) == nil)
+        let nothing = R([])
+        #expect(await Self.lookup(nothing).recording(forTrack: "tid:1 OR artist:x") == nil)
+        #expect(nothing.requests.isEmpty)
+    }
+
+    @Test func retriesWhenBusyAndRemembersAnswers() async {
+        let r = R([Self.busy, Self.search([Self.recordingRow(Self.recording, tracks: [Self.track])])])
+        let lookup = Self.lookup(r)
+        #expect(await lookup.recording(forTrack: Self.track) == Self.recording)
+        #expect(await lookup.recording(forTrack: Self.track) == Self.recording)
+        #expect(r.requests.count == 2)
+    }
+
+    @Test func givesUpAfterTheLastAttempt() async {
+        let r = R([Self.busy, Self.busy, Self.busy, Self.search([Self.recordingRow(Self.recording, tracks: [Self.track])])])
+        #expect(await Self.lookup(r, attempts: 3).recording(forTrack: Self.track) == nil)
+        #expect(r.requests.count == 3)
+    }
+
+    @Test func remembersUnknownTracks() async {
+        let r = R([ServiceHTTP.Response(data: Data(), status: 404)])
+        let lookup = Self.lookup(r)
+        #expect(await lookup.recording(forTrack: Self.track) == nil)
+        #expect(await lookup.recording(forTrack: Self.track) == nil)
+        #expect(r.requests.count == 1)
+    }
 }
 
 /// Tautulli: invented rows and keys only.

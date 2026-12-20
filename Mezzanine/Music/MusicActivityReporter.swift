@@ -16,6 +16,8 @@ final class MusicActivityReporter {
     private var tracker: ListenTracker
     private var lastSampleWasPlaying = false
     private weak var scrobbles: ScrobbleCenter?
+    /// The song's MusicBrainz recording, looked up while it plays (for the scrobblers).
+    private var recordingLookup: Task<String?, Never>?
 
     init(client: PlexServerClient, track: QueuedTrack, scrobbles: ScrobbleCenter?) {
         self.client = client
@@ -34,6 +36,11 @@ final class MusicActivityReporter {
         tracker.sample(position: time, isPlaying: isPlaying)
         lastSampleWasPlaying = isPlaying
         scrobbles?.nowPlaying(track)
+        // Read-only (Plex, then MusicBrainz), so it also runs under -MezzanineNoActivity, where the
+        // listen's ACTION line shows what it found.
+        if scrobbles?.hasScrobblers == true {
+            recordingLookup = Task { [client, track] in await Self.recording(of: track, client: client) }
+        }
         if ActivityReporter.isDisabled {
             print("ACTION music timeline \(track.ratingKey) start state=\(isPlaying ? "playing" : "paused") time=\(Int(time))/\(Int(track.duration))")
             return
@@ -77,7 +84,7 @@ final class MusicActivityReporter {
         heartbeat = nil
         tracker.sample(position: time, isPlaying: lastSampleWasPlaying)
         // Written to the queue before anything else, so a listen survives quitting.
-        await scrobbles?.finished(track, startedAt: startedAt, tracker: tracker)
+        await scrobbles?.finished(track, startedAt: startedAt, tracker: tracker, recordingMBID: await lookedUpRecording())
         if ActivityReporter.isDisabled {
             print("ACTION music timeline \(track.ratingKey) stopped time=\(Int(time))/\(Int(track.duration))")
             return
@@ -117,6 +124,40 @@ final class MusicActivityReporter {
             sessionID: sessionID,
             type: "track"
         )
+    }
+
+    /// Plex's MusicBrainz ids for the song (a release-track id) and its album (a release id), then
+    /// MusicBrainz for the song's recording.
+    private nonisolated static func recording(of track: QueuedTrack, client: PlexServerClient) async -> String? {
+        let trace = UserDefaults.standard.bool(forKey: "ScrobbleTrace")
+        let keys = [track.ratingKey] + (track.albumKey.map { [$0] } ?? [])
+        let rows: [(PlexMetadata, Data)]
+        do { rows = try await client.rawMusicMetadata(keys: keys) } catch {
+            if trace { print("SCROBBLE lookup \(track.ratingKey) plex failed: \(error)") }
+            return nil
+        }
+        guard let trackID = rows.first(where: { $0.0.ratingKey == track.ratingKey })?.0.mbid else {
+            if trace { print("SCROBBLE lookup \(track.ratingKey) no MusicBrainz id in Plex") }
+            return nil
+        }
+        let release = rows.first { $0.0.ratingKey == track.albumKey }?.0.mbid
+        let position = track.index.map { MusicBrainzLookup.Position(disc: track.discIndex ?? 1, number: $0) }
+        let recording = await MusicBrainzLookup.shared.recording(forTrack: trackID, release: release, position: position, title: track.title)
+        if trace { print("SCROBBLE lookup \(track.ratingKey) track=\(trackID) release=\(release ?? "none") → \(recording ?? "none")") }
+        return recording
+    }
+
+    /// The lookup's answer, for a listen that counts. It's normally in long before then; at quit it
+    /// gets a second, then the listen goes without it.
+    private func lookedUpRecording() async -> String? {
+        guard let lookup = recordingLookup else { return nil }
+        recordingLookup = nil
+        // A skip that won't count shouldn't wait for it.
+        guard tracker.counts else { lookup.cancel(); return nil }
+        let deadline = Task { try? await Task.sleep(for: .seconds(1)); lookup.cancel() }
+        let answer = await lookup.value
+        deadline.cancel()
+        return answer
     }
 
     private func withTimeout<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T? {

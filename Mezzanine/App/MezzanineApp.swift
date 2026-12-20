@@ -142,10 +142,11 @@ struct MezzanineApp: App {
                     }
                     #endif
                     remote.start(playback: playback, session: session)
-                    appDelegate.beforeQuit = { [playback, downloads, remote, music] in
+                    appDelegate.beforeQuit = { [playback, downloads, remote, music, services] in
                         remote.stop()
                         await playback.finishForQuit()
                         await music.flushBeforeQuit()
+                        await services.scrobbles?.flushBeforeQuit()
                         await downloads.suspendForQuit()
                     }
                     playback.onStopped = { [library] item, time, duration in

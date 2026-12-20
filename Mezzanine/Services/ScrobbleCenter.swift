@@ -58,18 +58,19 @@ final class ScrobbleCenter {
 
     /// The song stopped (ended, skipped, or the app quits) after `listened` seconds of real play.
     /// Returns once the listen is in each queue; sending happens afterwards.
-    func finished(_ track: QueuedTrack, startedAt: Date, tracker: ListenTracker) async {
-        log("\(track.ratingKey) listened=\(Int(tracker.listened))/\(Int(track.duration)) counts=\(tracker.counts)")
+    func finished(_ track: QueuedTrack, startedAt: Date, tracker: ListenTracker, recordingMBID: String? = nil) async {
+        log("\(track.ratingKey) listened=\(Int(tracker.listened))/\(Int(track.duration)) counts=\(tracker.counts) recording=\(recordingMBID ?? "none")")
         guard tracker.counts else { return }
-        let listen = Listen(track, startedAt: startedAt)
+        var listen = Listen(track, startedAt: startedAt)
+        listen.recordingMBID = recordingMBID
         guard listen.isNameable else { return }
         for config in active {
             if Self.noActivity {
-                print("ACTION scrobble \(config.kind.rawValue) listen \(track.ratingKey) listened=\(Int(tracker.listened))")
+                print("ACTION scrobble \(config.kind.rawValue) listen \(track.ratingKey) listened=\(Int(tracker.listened)) recording=\(recordingMBID ?? "none")")
                 continue
             }
             if Self.dryRun {
-                print("SCROBBLE dry-run \(config.kind.rawValue) listen \(track.ratingKey)")
+                print("SCROBBLE dry-run \(config.kind.rawValue) listen \(track.ratingKey) recording=\(recordingMBID ?? "none")")
                 continue
             }
             let queue = queue(for: config.id)
@@ -84,6 +85,25 @@ final class ScrobbleCenter {
     func flushAll() async {
         guard !Self.noActivity, !Self.dryRun else { return }
         for config in active { await flush(config.id) }
+    }
+
+    /// At quit: sends what's waiting (the song just stopped is queued by then) for at most
+    /// `seconds`. Past that the request is cancelled and the listens stay queued for the next launch.
+    func flushBeforeQuit(within seconds: Double = 3) async {
+        let sending = Task {
+            await flushAll()
+            // `finished` starts its own send for the song that just stopped: wait for that too.
+            while !flushing.isEmpty, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await sending.value; return true }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return false }
+            if await group.next() == false {
+                log("quit before every listen went out; the rest wait for the next launch")
+                sending.cancel()
+            }
+            group.cancelAll()
+        }
     }
 
     func flush(_ id: UUID) async {

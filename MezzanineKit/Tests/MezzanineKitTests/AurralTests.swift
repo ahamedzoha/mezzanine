@@ -17,6 +17,15 @@ import Testing
         #expect(!(request.url?.absoluteString.contains("invented-key") ?? true))
     }
 
+    /// The admin key (and a plugin's) signs in as user −1, which has no taste or feedback.
+    @Test func checkRefusesTheAdminKey() async throws {
+        for answer: [String: Any] in [["id": -1, "username": "api", "role": "admin"], ["id": "-1", "username": "plugin:lidarr"]] {
+            let r = R([ServicesTests.json(["user": answer])])
+            await #expect(throws: ServiceError.refused(AurralClient.sharedKeyMessage)) { try await Self.client(r).check() }
+        }
+        #expect(ServiceHealth(ServiceError.refused(AurralClient.sharedKeyMessage)).label == AurralClient.sharedKeyMessage)
+    }
+
     @Test func readsDiscovery() async throws {
         let feed: [String: Any] = [
             "recommendations": [

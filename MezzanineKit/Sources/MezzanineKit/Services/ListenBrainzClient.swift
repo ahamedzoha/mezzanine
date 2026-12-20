@@ -74,6 +74,7 @@ public struct ListenBrainzClient: ScrobbleProvider {
         ]
         if listen.duration > 0 { info["duration_ms"] = Int((listen.duration * 1000).rounded()) }
         if let number = listen.trackNumber { info["tracknumber"] = number }
+        if let recording = listen.recordingMBID { info["recording_mbid"] = recording }
         var metadata: [String: Any] = [
             "artist_name": listen.artist,
             "track_name": listen.title,

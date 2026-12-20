@@ -1,6 +1,16 @@
 # Progress
 
-## Where things stand (2026-12-10: 1.8.1, Music M8 shipped in 1.8.0)
+## Where things stand (2026-12-20: 1.8.2, Music M8 shipped in 1.8.0)
+
+1.8.2 (from the 2026-12-20 music pipeline check): listens carry a MusicBrainz `recording_mbid`
+(kit `MusicBrainzLookup`: Plex's `mbid://` track guid is a release-track id, so it reads the
+album's release, follows merge redirects, matches by position then title, and falls back to a
+`tid:` search; looked up while the song plays, at most 1 s wait when it ends); quit sends queued
+listens for up to 3 s (`ScrobbleCenter.flushBeforeQuit`); Aurral's admin key (user −1) is refused
+with `AurralClient.sharedKeyMessage`, and Discover shows it; queue entries take the on-screen
+item's cover over the index's older copy (`LibraryStore.queuedTracks`). The owner chose to switch
+Mezzanine's ListenBrainz off (LB's Last.fm import already brings every device's plays; keeping both
+counted Mac plays twice), so the recording ids now reach Last.fm only when it's set up in Mezzanine.
 
 1.8.1 fixes songs stuck silent at 0:00 in mixed-rate playlists: an idle deck that had just changed
 rate was timed by its old clock, because a render's host time lies in the future

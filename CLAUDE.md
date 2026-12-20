@@ -121,7 +121,7 @@ only on a track the owner picked. `-MusicCrossfade <s>` and `-MusicEQ <preset>` 
 `MEZZANINE_LIVE_AUDIO=1` opts into the live device tests (muted). Engine logs use the `MUSIC`, `GAP`,
 `XFADE` and `RATE` tags. Never switch on Match source sample rate in a test run: it changes the Mac's real output.
 
-Services (M6): kit `MezzanineKit/Services/` (`ServiceHTTP`, `ListenBrainzClient`, `LastFMClient`, `ScrobbleQueue`,
+Services (M6): kit `MezzanineKit/Services/` (`ServiceHTTP`, `ListenBrainzClient`, `LastFMClient`, `ScrobbleQueue`, `MusicBrainzLookup` (a listen's recording id from Plex's release-track guid; `-ScrobbleTrace YES` prints `SCROBBLE lookup …`),
 `ListenTracker`, LRCLIB), app `Mezzanine/Services/` (`ServiceRegistry`, `ScrobbleCenter`), Settings ▸ Services. Configs per
 Plex profile in defaults (`services.v1`), secrets in the Keychain (`<bundleID>.services`). Under `-MezzanineNoActivity YES`
 scrobblers print `ACTION scrobble <kind> nowPlaying|listen <ratingKey>` and send and queue nothing; `-ServicesDryRun YES`

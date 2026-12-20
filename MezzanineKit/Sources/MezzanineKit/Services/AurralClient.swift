@@ -16,11 +16,29 @@ public struct AurralClient: ServiceHealthChecking {
 
     // MARK: Account
 
-    /// Answers the Aurral user the key belongs to.
+    /// What a check says when the key is the instance's admin key (or a plugin's): Aurral signs it
+    /// in as user −1 ("api"), which has no taste, feedback or blocked genres.
+    public static let sharedKeyMessage = "That’s Aurral’s admin key. Use your own: in Aurral, Settings ▸ Profile ▸ API access"
+
+    /// Answers the Aurral user the key belongs to. Refuses the admin key: everything would work but
+    /// read and write nobody's recommendations.
     public func check() async throws -> String? {
-        struct Me: Decodable { struct User: Decodable { var username: String? }; var user: User? }
+        struct Me: Decodable {
+            struct User: Decodable {
+                var id: Int?
+                var username: String?
+                init(from decoder: Decoder) throws {
+                    let c = try decoder.container(keyedBy: K.self)
+                    id = c.lenientInt(.id)
+                    username = try? c.decodeIfPresent(String.self, forKey: .username)
+                }
+                enum K: String, CodingKey { case id, username }
+            }
+            var user: User?
+        }
         let me: Me = try await get("auth/me")
-        guard let name = me.user?.username else { throw ServiceError.keyRefused }
+        guard let user = me.user, let name = user.username else { throw ServiceError.keyRefused }
+        if let id = user.id, id < 0 { throw ServiceError.refused(Self.sharedKeyMessage) }
         return name
     }
 
