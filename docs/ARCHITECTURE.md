@@ -530,7 +530,9 @@ were built differently:
 - **MusicQueue / QueuedTrack** (kit, `Codable`): current, manual Play Next / Play Later, context with original order kept
   for shuffle, history of 200, repeat, continue-similar flag. No Plex play queues exist anywhere; `MusicQueueStore`
   persists it. `LoudnessPlan` (off / track / album / auto, peak guard, pre-amp), `LoudnessRamp`, `AlbumType`,
-  `AudioQuality`, `LRC`, `ScrobbleRules`.
+  `AudioQuality`, `LRC`, `ScrobbleRules`. `LyricsFit` (kit) checks timed lyrics against where singing is heard in the
+  song's cached file (`VocalActivity`, SoundAnalysis on-device); lyrics timed for another cut show plain in the room.
+  Reports are kept per part and line timings in `Caches/Lyrics/Timing.json` (`LyricsFitStore`).
 - **MusicSession** (app) ties queue, engine, cache, Now Playing and `MusicActivityReporter` together; async loads drop
   stale answers (`loadTask` cancellation). `MusicActivityReporter` and ratings print `ACTION …` under `-MezzanineNoActivity`.
 - **MediaFocus** (app) owns `none | film | music`: a video starting pauses music and releases Now Playing; closing a clip

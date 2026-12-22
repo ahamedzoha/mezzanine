@@ -3,6 +3,13 @@
 What's new in each version of Mezzanine. `Scripts/release.sh <version>` needs a section here;
 the update window shows it.
 
+## 1.8.4 — 2026-12-22
+
+- Fixed: lyrics that scrolled out of step with the song. Online lyrics are sometimes timed for another
+  version of a song (a single with a longer intro, say), so the lines ran through the instrumental parts.
+  Mezzanine now listens for where the singing is in the song's file, on your Mac, once per song; lyrics
+  that don't match show without timing, with a note saying why.
+
 ## 1.8.3 — 2026-12-20
 
 - Ogg Vorbis songs now play like the rest of your music: the visualizer in Now Playing, the

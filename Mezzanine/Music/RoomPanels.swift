@@ -5,6 +5,7 @@ import MezzanineKit
 
 /// Every line, the current one in ink; it keeps the current line a third of the way down. A
 /// click on a timed line goes there. Plain lyrics scroll freely. The source is credited last.
+/// Lyrics timed for another recording show plain, with a line saying why.
 struct LyricsPanel: View {
     let data: RoomData
     @Environment(MusicSession.self) private var music
@@ -33,6 +34,12 @@ struct LyricsPanel: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
+                    if data.timedForAnotherVersion {
+                        Text("These lyrics were timed for another version of this song, so they don’t follow along.")
+                            .font(Theme.Typeface.cardMeta).foregroundStyle(Theme.inkTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 6)
+                    }
                     ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { index, line in
                         LyricRow(line: line, isCurrent: index == current, timed: lyrics.isTimed) {
                             if let start = line.start { Task { await music.seek(to: start) } }

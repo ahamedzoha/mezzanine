@@ -59,6 +59,31 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
+### Lyrics timed for another cut — fixed in 1.8.4, owner tested the Debug build (2026-12-22; GitHub issue #1)
+
+- Owner (2026-12-21): "lyrics for vorbis tracks are out of sync", on Arnob "Chaina Bhabish"
+  (*Arnob & Friends 2*, Vorbis, 221.6 s) in the installed 1.8.3.
+- **Not a Vorbis or clock bug.** The decoded CAF matches an ffmpeg decode of the original to 128 frames
+  (2.9 ms) and has the same frame count (9,771,300); the native deck's position is player frames over the
+  file's rate, the same for every codec, and the song doesn't switch decks mid-play.
+- **Cause: LRCLIB's timing belongs to another cut.** LRCLIB has three records for the song (221.6 s album,
+  238 s single, 245 s) with identical timestamps; the album record copies the single's. In the file, singing
+  runs 9.5–75 s, 94–115, 120–160 and 198–216; the lyrics start at 25.05 s and put 10 of 28 lines inside the
+  76–93 s and 160–197 s instrumentals. No constant shift fits.
+- **Survey** (2026-12-22, on-device SoundAnalysis "singing" over 30 Vorbis songs + 15 FLAC/MP3 controls with
+  LRCLIB synced lyrics): two songs (both Vorbis, Bangla) have lyrics for another cut (25–34 % of lines inside
+  quiet stretches ≥ 6 s); every other song 8 % or fewer, controls included. It showed on Vorbis because the
+  owner's Vorbis songs are mostly Bangla, where LRCLIB timings are crowd-copied more often.
+- **Fix (owner chose "auto-check, show plain"):** `LyricsFit` / `VocalActivity` / `LyricsFitStore` (kit) and
+  `RoomData.checkTiming` (app). Once a song's file is cached, its timed lyrics are checked against where singing
+  is heard (≈1–2 s CPU, once per song and lyrics, kept in `Caches/Lyrics/Timing.json`); lyrics timed for another
+  cut show plain in the room with the line "These lyrics were timed for another version of this song, so they
+  don't follow along." Too little singing heard (rap, some electronic) = `unknown`: lyrics stay timed.
+  Streamed songs (no file) stay as found. Verified in Debug: Chaina Bhabish → misfit 10/28 (plain + note; 26 ms
+  from the stored report on a replay), "Tokhon Jonak Joley" (Vorbis) → fits, timed. Tuning check:
+  `MEZZANINE_LYRICSFIT_DIR=<dir of audio + same-name .lrc> swift test --filter LyricsFitLiveCheck`.
+- Not done: a manual Earlier/Later nudge (offered, not chosen). Constant offsets were rare in the survey.
+
 ### Performance: scrolling not fully smooth — logged for a detailed pass (owner, 2026-12-02)
 
 - Owner: scrolling jitters a little across the app, also in the installed 1.7.0; much better with

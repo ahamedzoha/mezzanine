@@ -49,7 +49,7 @@ struct NowPlayingRoom: View {
         }
         .onDisappear { music.setSpectrumHandler(nil) }
         .task(id: music.queue.current?.id) {
-            await data.load(music.queue.current, session: session, library: library)
+            await data.load(music.queue.current, session: session, library: library, music: music)
         }
         .onChange(of: music.queue.current == nil) { _, ended in if ended { actions.setRoom(false) } }
         .accessibilityElement(children: .contain)

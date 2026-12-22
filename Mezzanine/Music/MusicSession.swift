@@ -585,6 +585,12 @@ final class MusicSession {
         track.loudness.isMeasured ? track.loudness : measuredLoudness[track.ratingKey]
     }
 
+    /// The song's finished download (a decoded copy for Vorbis), or nil while it isn't here.
+    func cachedFile(for track: QueuedTrack) async -> URL? {
+        guard let partID = track.partID, let cache else { return nil }
+        return await cache.cachedFile(partID: partID)
+    }
+
     /// Measures a song Plex hasn't analyzed from its downloaded file (once; kept on disk).
     private func measureIfNeeded(_ track: QueuedTrack, fileURL: URL?) async {
         guard sound?.loudnessMode != .off, !track.loudness.isMeasured, measuredLoudness[track.ratingKey] == nil,

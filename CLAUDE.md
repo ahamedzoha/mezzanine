@@ -132,6 +132,12 @@ or the owner's go-ahead.
 
 Vorbis: the track cache keeps a float CAF decoded in order (`DecodedCopy`; `AVAudioFile` seeks in Vorbis land up to 1024 frames late), so it plays on the native deck.
 
+Lyrics timing: timed lyrics are checked against where singing is heard in the cached file (`LyricsFit`, `VocalActivity` over
+SoundAnalysis, on-device); lyrics timed for another cut of the song (LRCLIB often copies a single's timing onto the album
+version) show plain with a note. Debug prints `LYRICS FIT <ratingKey> fits|misfit|unknown misplaced=n/m`; `-LyricsFit off`
+skips the check; reports live in `Caches/Lyrics/Timing.json` (delete it to check again). Tune with
+`MEZZANINE_LYRICSFIT_DIR=<dir of audio + same-name .lrc> swift test --filter LyricsFitLiveCheck` (keep files out of the repo).
+
 Loudness: songs Plex hasn't analyzed are measured from the cached file (`LoudnessMeter`, BS.1770; kept in
 `Loudness-<server>.json` next to the track cache; Debug prints `MUSIC LEVEL …` and the start gain). Compare with Plex:
 `MEZZANINE_LOUDNESS_DIR=<dir of files> swift test -c release --filter LoudnessLiveCheck`. Boost (Settings ▸ Sound):
