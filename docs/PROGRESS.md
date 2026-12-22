@@ -59,7 +59,7 @@ Tautulli) in 1.7.0.** Next: M8 (Aurral discovery), or the owner's pick. See "Han
   408k (33 min), HIG review 135k (3 min); the main session and the Codex / Antigravity tasks were
   not measured.
 
-### Lyrics timed for another cut — fixed in 1.8.4, owner tested the Debug build (2026-12-22; GitHub issue #1)
+### Lyrics timed for another cut — shipped in 1.8.4 (2026-12-22; release run 50981389656, DMG on both repos, appcast has 1.8.4; GitHub issue #1 closed)
 
 - Owner (2026-12-21): "lyrics for vorbis tracks are out of sync", on Arnob "Chaina Bhabish"
   (*Arnob & Friends 2*, Vorbis, 221.6 s) in the installed 1.8.3.
